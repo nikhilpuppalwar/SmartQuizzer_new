@@ -1,0 +1,412 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }} - Study Material{% endblock %}
+
+{% block content %}
+<div class="material-container">
+    <div class="material-header">
+        <div class="breadcrumb">
+            <a href="/scheduled-quizzes">📅 Quizzes</a>
+            <span class="separator">›</span>
+            <span class="current">{{ quiz.title }}</span>
+        </div>
+        <h1>📚 Study Material</h1>
+        <div class="quiz-info-bar">
+            <span class="info-item">
+                <strong>Quiz:</strong> {{ quiz.title }}
+            </span>
+            <span class="info-item">
+                <strong>Duration:</strong> {{ quiz.duration_minutes }} minutes
+            </span>
+            <span class="info-item">
+                <strong>Questions:</strong> {{ quiz.questions|length }}
+            </span>
+        </div>
+    </div>
+
+    <div class="material-content-card">
+        <div class="material-title-section">
+            <h2>📄 {{ material.title }}</h2>
+            <div class="material-meta">
+                <span class="meta-tag">{{ material.material_type|upper }}</span>
+                <span class="meta-date">Uploaded: {{ material.created_at.strftime('%b %d, %Y') }}</span>
+            </div>
+        </div>
+
+        <div class="material-body">
+            {{ material.content | safe }}
+        </div>
+
+        {% if material.material_type == 'pdf' and material.file_path %}
+        <div class="pdf-viewer-section">
+            <h3>📎 Attached Document</h3>
+            <p>This material includes a PDF document. You can view or download it below.</p>
+            <a href="/view-material/{{ material.id }}" class="btn btn-primary" target="_blank">
+                📄 View PDF
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="action-section">
+        <div class="quiz-status-info">
+            {% set status = 'active' if quiz.start_time <= now() and quiz.end_time >= now() else 'upcoming' if quiz.start_time > now() else 'expired' %}
+            
+            {% if status == 'active' %}
+                <div class="status-banner active">
+                    <span class="status-icon">✅</span>
+                    <div class="status-text">
+                        <strong>Quiz is Active!</strong>
+                        <p>You can now attempt this quiz.</p>
+                    </div>
+                </div>
+            {% elif status == 'upcoming' %}
+                <div class="status-banner upcoming">
+                    <span class="status-icon">🔒</span>
+                    <div class="status-text">
+                        <strong>Quiz Starts Soon</strong>
+                        <p>Available from {{ quiz.start_time.strftime('%b %d, %Y at %H:%M') }}</p>
+                    </div>
+                </div>
+            {% else %}
+                <div class="status-banner expired">
+                    <span class="status-icon">⛔</span>
+                    <div class="status-text">
+                        <strong>Quiz Ended</strong>
+                        <p>This quiz is no longer available for new attempts.</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="action-buttons">
+            <a href="/scheduled-quizzes" class="btn btn-secondary">← Back to Quizzes</a>
+            {% if status == 'active' %}
+                <a href="/scheduled-quiz/{{ quiz.id }}/start" class="btn btn-primary">🚀 Start Quiz</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="info-notice">
+        <span class="notice-icon">ℹ️</span>
+        <p><strong>Note:</strong> This is a read-only view of the study material. You cannot edit or modify the content. Use this material to prepare for the quiz.</p>
+    </div>
+</div>
+
+<style>
+.material-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.material-header {
+    margin-bottom: 30px;
+}
+
+.breadcrumb {
+    font-size: 14px;
+    margin-bottom: 16px;
+    color: #6b7280;
+}
+
+.breadcrumb a {
+    color: #667eea;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.breadcrumb a:hover {
+    color: #764ba2;
+    text-decoration: underline;
+}
+
+.breadcrumb .separator {
+    margin: 0 8px;
+}
+
+.breadcrumb .current {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.material-header h1 {
+    font-size: 36px;
+    margin: 0 0 16px 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.quiz-info-bar {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    padding: 16px;
+    background: #eff6ff;
+    border-radius: 8px;
+    border: 1px solid #bfdbfe;
+}
+
+.info-item {
+    font-size: 14px;
+    color: #1e40af;
+}
+
+.info-item strong {
+    font-weight: 600;
+    margin-right: 4px;
+}
+
+.material-content-card {
+    background: white;
+    border-radius: 12px;
+    padding: 32px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    margin-bottom: 24px;
+}
+
+.material-title-section {
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+}
+
+.material-title-section h2 {
+    font-size: 28px;
+    margin: 0 0 12px 0;
+    color: #1f2937;
+}
+
+.material-meta {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.meta-tag {
+    background: #667eea;
+    color: white;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.meta-date {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.material-body {
+    font-size: 16px;
+    line-height: 1.8;
+    color: #374151;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.material-body h1, .material-body h2, .material-body h3 {
+    margin-top: 24px;
+    margin-bottom: 12px;
+    color: #1f2937;
+}
+
+.material-body p {
+    margin-bottom: 16px;
+}
+
+.material-body ul, .material-body ol {
+    margin-bottom: 16px;
+    padding-left: 24px;
+}
+
+.material-body li {
+    margin-bottom: 8px;
+}
+
+.material-body code {
+    background: #f3f4f6;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+}
+
+.material-body pre {
+    background: #1f2937;
+    color: #f9fafb;
+    padding: 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin-bottom: 16px;
+}
+
+.pdf-viewer-section {
+    margin-top: 32px;
+    padding: 24px;
+    background: #f9fafb;
+    border-radius: 8px;
+    border: 2px dashed #d1d5db;
+}
+
+.pdf-viewer-section h3 {
+    margin: 0 0 12px 0;
+    font-size: 20px;
+    color: #1f2937;
+}
+
+.pdf-viewer-section p {
+    margin: 0 0 16px 0;
+    color: #6b7280;
+}
+
+.action-section {
+    margin-bottom: 24px;
+}
+
+.quiz-status-info {
+    margin-bottom: 20px;
+}
+
+.status-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 12px;
+    border: 2px solid;
+}
+
+.status-banner.active {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+
+.status-banner.upcoming {
+    background: #fef3c7;
+    border-color: #fde68a;
+}
+
+.status-banner.expired {
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+.status-icon {
+    font-size: 32px;
+}
+
+.status-text strong {
+    display: block;
+    font-size: 18px;
+    margin-bottom: 4px;
+    color: #1f2937;
+}
+
+.status-text p {
+    margin: 0;
+    font-size: 14px;
+    color: #4b5563;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+}
+
+.btn {
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    display: inline-block;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.info-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 16px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+}
+
+.notice-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.info-notice p {
+    margin: 0;
+    font-size: 14px;
+    color: #92400e;
+    line-height: 1.6;
+}
+
+.info-notice strong {
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .material-container {
+        padding: 16px;
+    }
+    
+    .material-header h1 {
+        font-size: 28px;
+    }
+    
+    .quiz-info-bar {
+        flex-direction: column;
+        gap: 8px;
+    }
+    
+    .material-content-card {
+        padding: 20px;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .btn {
+        width: 100%;
+        text-align: center;
+    }
+}
+</style>
+
+<script>
+// Set current time for status check
+const now = new Date();
+</script>
+{% endblock %}
+

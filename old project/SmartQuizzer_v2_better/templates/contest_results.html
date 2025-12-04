@@ -1,0 +1,755 @@
+{% extends "base.html" %}
+
+{% block title %}{{ contest.title }} - Contest Results{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <!-- Results Header -->
+    <div class="results-header">
+        <h1>🏆 Contest Results</h1>
+        <h2 class="contest-title">{{ contest.title }}</h2>
+        <p class="contest-subtitle">Challenge completed on {{ attempt.submitted_at.strftime('%B %d, %Y at %H:%M') }}</p>
+    </div>
+
+    <!-- User Score Card -->
+    <div class="score-card">
+        <div class="score-main">
+            <div class="score-display">
+                <div class="score-value">{{ attempt.score }}</div>
+                <div class="score-separator">/</div>
+                <div class="score-max">{{ attempt.total_points }}</div>
+            </div>
+            <div class="score-percentage" id="score-percentage-display">
+                {{ ((attempt.score / attempt.total_points * 100)|round(1)) if attempt.total_points > 0 else 0 }}%
+            </div>
+        </div>
+        
+        <div class="score-details">
+            <div class="detail-item">
+                <span class="detail-icon">⏱️</span>
+                <div class="detail-content">
+                    <span class="detail-label">Time Taken</span>
+                    <span class="detail-value">{{ (attempt.time_taken_seconds // 60) }}m {{ attempt.time_taken_seconds % 60 }}s</span>
+                </div>
+            </div>
+            {% if user_rank %}
+            <div class="detail-item">
+                <span class="detail-icon">🏅</span>
+                <div class="detail-content">
+                    <span class="detail-label">Your Rank</span>
+                    <span class="detail-value rank-badge">
+                        {% if user_rank == 1 %}🥇{% elif user_rank == 2 %}🥈{% elif user_rank == 3 %}🥉{% endif %}
+                        #{{ user_rank }}
+                    </span>
+                </div>
+            </div>
+            {% endif %}
+            <div class="detail-item">
+                <span class="detail-icon">📊</span>
+                <div class="detail-content">
+                    <span class="detail-label">Accuracy</span>
+                    <span class="detail-value">{{ ((answers|length / (answers|length)) * 100)|round(1) if answers|length > 0 else 0 }}%</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Performance Indicator -->
+        <div class="performance-bar">
+            {% set percentage = ((attempt.score / attempt.total_points * 100)|round(1)) if attempt.total_points > 0 else 0 %}
+            <div class="bar-fill" style="width: {{ percentage }}%;"></div>
+            <div class="bar-labels">
+                <span class="bar-label">0%</span>
+                <span class="bar-label">50%</span>
+                <span class="bar-label">100%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaderboard Section -->
+    <div class="leaderboard-section">
+        <h3 class="section-title">🏆 Contest Leaderboard</h3>
+        <div class="leaderboard-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-rank">Rank</th>
+                        <th class="col-user">Username</th>
+                        <th class="col-score">Score</th>
+                        <th class="col-time">Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in leaderboard %}
+                    <tr class="{% if user_rank and entry.rank == user_rank %}current-user{% endif %}">
+                        <td class="col-rank">
+                            <span class="rank-badge">
+                                {% if entry.rank == 1 %}
+                                    <span class="medal">🥇</span>
+                                {% elif entry.rank == 2 %}
+                                    <span class="medal">🥈</span>
+                                {% elif entry.rank == 3 %}
+                                    <span class="medal">🥉</span>
+                                {% else %}
+                                    #{{ entry.rank }}
+                                {% endif %}
+                            </span>
+                        </td>
+                        <td class="col-user">
+                            {% if user_rank and entry.rank == user_rank %}
+                                <strong>{{ entry.username }} (You)</strong>
+                            {% else %}
+                                {{ entry.username }}
+                            {% endif %}
+                        </td>
+                        <td class="col-score">
+                            <span class="score-badge">{{ entry.score }}/{{ contest.total_questions }}</span>
+                        </td>
+                        <td class="col-time">{{ (entry.time_taken // 60) }}m {{ entry.time_taken % 60 }}s</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Answers Review Section -->
+    <div class="answers-section">
+        <h3 class="section-title">📝 Your Answers Review</h3>
+        <div class="answers-summary">
+            <div class="summary-item correct">
+                <span class="summary-count">{{ answers|selectattr('is_correct')|list|length }}</span>
+                <span class="summary-label">Correct</span>
+            </div>
+            <div class="summary-item incorrect">
+                <span class="summary-count">{{ answers|selectattr('is_correct', 'equalto', False)|list|length }}</span>
+                <span class="summary-label">Incorrect</span>
+            </div>
+            <div class="summary-item unanswered">
+                <span class="summary-count">{{ (answers|list|length <= (answers|list|length)) and '0' or '0' }}</span>
+                <span class="summary-label">Unanswered</span>
+            </div>
+        </div>
+        
+        {% for answer in answers %}
+        <div class="answer-card {% if answer.is_correct %}correct{% else %}incorrect{% endif %}">
+            <div class="answer-header">
+                <div class="answer-status-section">
+                    <span class="answer-status">
+                        {% if answer.is_correct %}
+                            ✅ Correct
+                        {% else %}
+                            ❌ Incorrect
+                        {% endif %}
+                    </span>
+                    <span class="question-type-tag">{{ answer.question_type|title }}</span>
+                </div>
+                <span class="answer-points">+{{ answer.points_earned }} point{{ 's' if answer.points_earned > 1 else '' }}</span>
+            </div>
+            
+            <div class="question-section">
+                <strong class="question-label">Question {{ loop.index }}:</strong>
+                <p class="question-text">{{ answer.question }}</p>
+            </div>
+            
+            <div class="answer-details">
+                <div class="answer-row">
+                    <span class="answer-label">Your Answer:</span>
+                    <span class="answer-value user-answer">
+                        {% if answer.question_type == 'mcq_multiple' or answer.question_type == 'mcq_multiple' %}
+                            {% if answer.user_answer is iterable and answer.user_answer is not string %}
+                                {{ answer.user_answer|join(', ') if answer.user_answer else 'No answer' }}
+                            {% else %}
+                                {{ answer.user_answer if answer.user_answer else 'No answer' }}
+                            {% endif %}
+                        {% elif answer.question_type == 'true_false' %}
+                            {% if answer.user_answer == True or answer.user_answer == 'true' %}
+                                <span class="true-badge">True</span>
+                            {% elif answer.user_answer == False or answer.user_answer == 'false' %}
+                                <span class="false-badge">False</span>
+                            {% else %}
+                                Not answered
+                            {% endif %}
+                        {% else %}
+                            {{ answer.user_answer if answer.user_answer else 'No answer' }}
+                        {% endif %}
+                    </span>
+                </div>
+                
+                {% if not answer.is_correct %}
+                <div class="answer-row">
+                    <span class="answer-label">Correct Answer:</span>
+                    <span class="answer-value correct-answer">
+                        {% if answer.question_type == 'mcq_multiple' %}
+                            {% if answer.correct_answer is iterable and answer.correct_answer is not string %}
+                                {{ answer.correct_answer|join(', ') }}
+                            {% else %}
+                                {{ answer.correct_answer }}
+                            {% endif %}
+                        {% elif answer.question_type == 'true_false' %}
+                            {% if answer.correct_answer == True or answer.correct_answer == 'true' %}
+                                <span class="true-badge">True</span>
+                            {% elif answer.correct_answer == False or answer.correct_answer == 'false' %}
+                                <span class="false-badge">False</span>
+                            {% else %}
+                                {{ answer.correct_answer }}
+                            {% endif %}
+                        {% else %}
+                            {{ answer.correct_answer }}
+                        {% endif %}
+                    </span>
+                </div>
+                {% endif %}
+                
+                {% if answer.explanation %}
+                <div class="explanation-box">
+                    <strong>💡 Explanation:</strong>
+                    <p>{{ answer.explanation }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="results-actions">
+        <a href="{{ url_for('contests_list') }}" class="btn btn-secondary">← Back to Contests</a>
+        <a href="{{ url_for('contest_leaderboard', contest_id=contest.id) }}" class="btn btn-primary">🏆 Full Leaderboard</a>
+        <a href="{{ url_for('index') }}" class="btn btn-outline">🏠 Home</a>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary: #667eea;
+    --primary-light: #764ba2;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --light-gray: #f9fafb;
+    --gray: #6b7280;
+    --dark-gray: #374151;
+    --border: #e5e7eb;
+}
+
+.results-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.results-header {
+    text-align: center;
+    margin-bottom: 35px;
+}
+
+.results-header h1 {
+    font-size: 2.8rem;
+    margin: 0 0 12px 0;
+    color: #1f2937;
+    font-weight: 700;
+}
+
+.contest-title {
+    font-size: 1.8rem;
+    margin: 0 0 8px 0;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 700;
+}
+
+.contest-subtitle {
+    color: var(--gray);
+    font-size: 1rem;
+    margin: 0;
+}
+
+.score-card {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: white;
+    border-radius: 16px;
+    padding: 45px;
+    margin-bottom: 35px;
+    box-shadow: 0 12px 40px rgba(102, 126, 234, 0.25);
+}
+
+.score-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 30px;
+    gap: 12px;
+}
+
+.score-display {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.score-value {
+    font-size: 3.8rem;
+    font-weight: 800;
+}
+
+.score-separator {
+    font-size: 2.2rem;
+    opacity: 0.7;
+}
+
+.score-max {
+    font-size: 2.2rem;
+    opacity: 0.8;
+}
+
+.score-percentage {
+    font-size: 1.6rem;
+    font-weight: 700;
+    opacity: 0.95;
+}
+
+.score-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.detail-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.detail-icon {
+    font-size: 2rem;
+}
+
+.detail-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.detail-label {
+    font-size: 0.8rem;
+    opacity: 0.75;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.detail-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.performance-bar {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 12px;
+    height: 32px;
+    overflow: hidden;
+    position: relative;
+}
+
+.bar-fill {
+    background: rgba(255, 255, 255, 0.9);
+    height: 100%;
+    border-radius: 12px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bar-labels {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 12px;
+    position: absolute;
+    top: 0;
+    width: 100%;
+    font-size: 0.75rem;
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.leaderboard-section, .answers-section {
+    background: white;
+    border-radius: 14px;
+    padding: 28px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+
+.section-title {
+    font-size: 1.6rem;
+    margin: 0 0 24px 0;
+    color: #1f2937;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 12px;
+    font-weight: 700;
+}
+
+.answers-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.summary-item {
+    text-align: center;
+    padding: 18px 16px;
+    border-radius: 12px;
+    font-weight: 600;
+}
+
+.summary-item.correct {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.summary-item.incorrect {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.summary-item.unanswered {
+    background: var(--light-gray);
+    color: var(--dark-gray);
+}
+
+.summary-count {
+    display: block;
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin-bottom: 6px;
+}
+
+.summary-label {
+    display: block;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.leaderboard-table {
+    overflow-x: auto;
+}
+
+.leaderboard-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.leaderboard-table th {
+    background: var(--light-gray);
+    padding: 14px 12px;
+    text-align: left;
+    font-weight: 700;
+    color: var(--dark-gray);
+    border-bottom: 2px solid var(--border);
+    font-size: 0.95rem;
+}
+
+.leaderboard-table td {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+}
+
+.leaderboard-table tr:hover {
+    background: var(--light-gray);
+}
+
+.leaderboard-table tr.current-user {
+    background: #eff6ff;
+    font-weight: 600;
+}
+
+.col-rank { width: 90px; }
+.col-score { width: 130px; }
+.col-time { width: 160px; }
+
+.rank-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.medal {
+    font-size: 1.6rem;
+}
+
+.score-badge {
+    background: #eff6ff;
+    color: #0c4a6e;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.answer-card {
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 18px;
+}
+
+.answer-card.correct {
+    border-color: var(--success);
+    background: #f0fdf4;
+}
+
+.answer-card.incorrect {
+    border-color: var(--danger);
+    background: #fef2f2;
+}
+
+.answer-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.answer-status-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.answer-status {
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.answer-card.correct .answer-status {
+    color: var(--success);
+}
+
+.answer-card.incorrect .answer-status {
+    color: var(--danger);
+}
+
+.question-type-tag {
+    background: rgba(59, 130, 246, 0.15);
+    color: #1e40af;
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.answer-points {
+    background: var(--primary);
+    color: white;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.question-section {
+    margin-bottom: 16px;
+}
+
+.question-label {
+    display: block;
+    color: var(--primary);
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.question-text {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #1f2937;
+    line-height: 1.7;
+    margin: 0;
+}
+
+.answer-details {
+    margin-top: 16px;
+}
+
+.answer-row {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 14px;
+}
+
+.answer-label {
+    font-weight: 700;
+    color: var(--dark-gray);
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.answer-value {
+    color: #1f2937;
+    padding: 12px 14px;
+    background: rgba(0,0,0,0.03);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    border: 1px solid var(--border);
+}
+
+.user-answer {
+    color: var(--gray);
+}
+
+.correct-answer {
+    color: var(--success);
+    font-weight: 700;
+    background: #d1fae5;
+}
+
+.true-badge {
+    background: #d1fae5;
+    color: #065f46;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.false-badge {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.explanation-box {
+    margin-top: 16px;
+    padding: 16px;
+    background: #eff6ff;
+    border: 2px solid #bfdbfe;
+    border-radius: 10px;
+    border-left: 4px solid var(--primary);
+}
+
+.explanation-box strong {
+    display: block;
+    margin-bottom: 8px;
+    color: #0c4a6e;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.explanation-box p {
+    margin: 0;
+    color: #1f2937;
+    font-size: 0.95rem;
+    line-height: 1.7;
+}
+
+.results-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 35px;
+    flex-wrap: wrap;
+}
+
+.btn {
+    padding: 13px 26px;
+    font-size: 1rem;
+    font-weight: 700;
+    border-radius: 10px;
+    text-decoration: none;
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: inline-block;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
+}
+
+.btn-primary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(102, 126, 234, 0.35);
+}
+
+.btn-secondary {
+    background: var(--gray);
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+    transform: translateY(-2px);
+}
+
+.btn-outline {
+    background: white;
+    color: var(--primary);
+    border: 2px solid var(--primary);
+}
+
+.btn-outline:hover {
+    background: var(--primary);
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .results-container {
+        padding: 14px;
+    }
+    
+    .results-header h1 {
+        font-size: 2.2rem;
+    }
+    
+    .contest-title {
+        font-size: 1.5rem;
+    }
+    
+    .score-card {
+        padding: 28px;
+    }
+    
+    .score-main {
+        flex-direction: column;
+        gap: 16px;
+    }
+    
+    .score-details {
+        grid-template-columns: 1fr;
+    }
+    
+    .answers-summary {
+        grid-template-columns: 1fr;
+    }
+    
+    .results-actions {
+        flex-direction: column;
+    }
+    
+    .results-actions .btn {
+        width: 100%;
+        text-align: center;
+    }
+    
+    .answer-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+</style>
+{% endblock %}
+

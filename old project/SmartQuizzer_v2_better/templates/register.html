@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Register - AI SmartQuizzer{% endblock %}
+
+{% block content %}
+<div class="card card-auth">
+    <h1>Create Account</h1>
+    <div id="alert-box"></div>
+    <form id="register-form" class="mt-2">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password (min. 6 characters)</label>
+            <input type="password" id="password" class="form-control" minlength="6" required>
+        </div>
+        <div class="form-group">
+            <label for="role">Register as</label>
+            <select id="role" class="form-control" required>
+                <option value="user">User (Student)</option>
+                <option value="admin">Administrator</option>
+            </select>
+            <small class="form-text text-muted">Select your role. Admins can create and manage quizzes.</small>
+        </div>
+        <div class="form-group" id="admin-code-group" style="display: none;">
+            <label for="admin-code">Admin Access Code</label>
+            <input type="text" id="admin-code" class="form-control" placeholder="Enter admin access code">
+            <small class="form-text text-muted">Required for administrator registration. Contact your organization for the code.</small>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+    <div class="auth-links">
+        <a href="{{ url_for('login') }}">Already have an account? Sign In</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='auth.js') }}"></script>
+<script>
+// Show/hide admin code field based on role selection
+document.getElementById('role').addEventListener('change', function() {
+    const adminCodeGroup = document.getElementById('admin-code-group');
+    const adminCodeInput = document.getElementById('admin-code');
+    
+    if (this.value === 'admin') {
+        adminCodeGroup.style.display = 'block';
+        adminCodeInput.required = true;
+    } else {
+        adminCodeGroup.style.display = 'none';
+        adminCodeInput.required = false;
+        adminCodeInput.value = ''; // Clear the field
+    }
+});
+
+document.getElementById('register-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value;
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    const role = document.getElementById('role').value;
+    const adminCode = document.getElementById('admin-code').value;
+    const alertBox = document.getElementById('alert-box');
+
+    // Build request data
+    const requestData = { 
+        username: username, 
+        email: email, 
+        password: password, 
+        role: role 
+    };
+    
+    // Add admin code if registering as admin
+    if (role === 'admin') {
+        if (!adminCode) {
+            alertBox.textContent = 'Admin access code is required for administrator registration.';
+            alertBox.className = 'alert-danger';
+            alertBox.style.display = 'block';
+            return;
+        }
+        requestData.admin_code = adminCode;
+    }
+
+    try {
+        const response = await fetch("{{ url_for('register') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(requestData)
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            // Store JWT tokens
+            if (data.access_token) {
+                localStorage.setItem('access_token', data.access_token);
+                if (data.refresh_token) {
+                    localStorage.setItem('refresh_token', data.refresh_token);
+                }
+            }
+            
+            const roleText = role === 'admin' ? 'Administrator' : 'Student';
+            alertBox.textContent = `Registration successful! You are registered as ${roleText}. Redirecting to dashboard...`;
+            alertBox.className = 'alert-success';
+            alertBox.style.display = 'block';
+            // Redirect to appropriate dashboard based on role
+            const redirectUrl = data.redirect_url || (role === 'admin' ? '/admin' : '/');
+            setTimeout(() => {
+                window.location.href = redirectUrl;
+            }, 1500);
+        } else {
+            alertBox.textContent = data.message || 'Registration failed';
+            alertBox.className = 'alert-danger';
+            alertBox.style.display = 'block';
+        }
+    } catch (error) {
+        alertBox.textContent = 'An error occurred. Please try again.';
+        alertBox.className = 'alert-danger';
+        alertBox.style.display = 'block';
+    }
+});
+</script>
+{% endblock %}

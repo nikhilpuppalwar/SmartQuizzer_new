@@ -1,0 +1,12 @@
+Flask
+flask_sqlalchemy
+flask-cors
+flask-jwt-extended
+python-dotenv
+groq
+werkzeug
+PyMuPDF
+requests
+beautifulsoup4
+spacy
+nltk

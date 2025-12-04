@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+
+{% block title %}Scheduled Quizzes{% endblock %}
+
+{% block content %}
+<div class="scheduled-quizzes-container">
+    <div class="page-header">
+        <h1>📅 Scheduled Quizzes</h1>
+        <p class="subtitle">View and attempt quizzes scheduled by your instructors</p>
+    </div>
+
+    {% if quizzes %}
+    <div class="quizzes-grid">
+        {% for quiz in quizzes %}
+        <div class="quiz-card {{ quiz.status }}" data-testid="quiz-card-{{ quiz.id }}">
+            <!-- Status Badge -->
+            <div class="quiz-status-badge {{ quiz.status }}">
+                {% if quiz.status == 'active' %}
+                    ✅ ACTIVE
+                {% elif quiz.status == 'upcoming' %}
+                    🔒 UPCOMING
+                {% elif quiz.status == 'expired' %}
+                    ⛔ EXPIRED
+                {% else %}
+                    📝 DRAFT
+                {% endif %}
+            </div>
+
+            <!-- Quiz Header -->
+            <div class="quiz-header">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                    <h2 class="quiz-title">{{ quiz.title }}</h2>
+                    <span style="padding: 6px 12px; background: #eff6ff; color: #1e40af; border-radius: 8px; font-size: 12px; font-weight: 600;">{{ quiz.subject }}</span>
+                </div>
+                {% if quiz.description %}
+                <p class="quiz-description">{{ quiz.description }}</p>
+                {% endif %}
+            </div>
+
+            <!-- Quiz Info -->
+            <div class="quiz-info">
+                <div class="info-row">
+                    <div class="info-item">
+                        <span class="info-icon">📊</span>
+                        <div>
+                            <span class="info-label">Questions</span>
+                            <span class="info-value">{{ quiz.question_count }}</span>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">⏱️</span>
+                        <div>
+                            <span class="info-label">Duration</span>
+                            <span class="info-value">{{ quiz.duration_minutes }} min</span>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if quiz.material_id %}
+                <div class="info-row" style="margin-top: 8px;">
+                    <div class="material-link">
+                        <a href="/scheduled-quiz/{{ quiz.id }}/material" class="btn-link">
+                            📚 View Study Material
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="info-row">
+                    <div class="info-item">
+                        <span class="info-icon">🔄</span>
+                        <div>
+                            <span class="info-label">Attempts</span>
+                            <span class="info-value">{{ quiz.user_attempts }}/{{ quiz.max_attempts }}</span>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-icon">
+                            {% if quiz.status == 'upcoming' %}⏰{% elif quiz.status == 'active' %}⏳{% else %}⌛{% endif %}
+                        </span>
+                        <div>
+                            <span class="info-label">
+                                {% if quiz.status == 'upcoming' %}Starts in{% elif quiz.status == 'active' %}Ends in{% else %}Ended{% endif %}
+                            </span>
+                            <span class="info-value countdown" data-target="{% if quiz.status == 'upcoming' %}{{ quiz.start_time.isoformat() }}{% elif quiz.status == 'active' %}{{ quiz.end_time.isoformat() }}{% endif %}">
+                                {{ quiz.time_info }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Schedule Info -->
+            <div class="quiz-schedule">
+                <div class="schedule-item">
+                    <span class="schedule-icon">🟢</span>
+                    <span class="schedule-label">Start:</span>
+                    <span class="schedule-time">{{ quiz.start_time.strftime('%b %d, %Y at %H:%M') }}</span>
+                </div>
+                <div class="schedule-item">
+                    <span class="schedule-icon">🔴</span>
+                    <span class="schedule-label">End:</span>
+                    <span class="schedule-time">{{ quiz.end_time.strftime('%b %d, %Y at %H:%M') }}</span>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div class="quiz-actions">
+                {% if quiz.status == 'active' and quiz.can_attempt %}
+                    <button class="btn btn-primary btn-block" onclick="startQuiz({{ quiz.id }})" data-testid="start-quiz-btn-{{ quiz.id }}">
+                        🚀 Start Quiz
+                    </button>
+                {% elif quiz.status == 'active' and not quiz.can_attempt %}
+                    <button class="btn btn-secondary btn-block" disabled>
+                        🚫 {{ quiz.attempt_message }}
+                    </button>
+                {% elif quiz.status == 'upcoming' %}
+                    <button class="btn btn-outline btn-block" disabled>
+                        🔒 Quiz Not Started
+                    </button>
+                {% elif quiz.status == 'expired' %}
+                    <button class="btn btn-outline btn-block" onclick="viewResults({{ quiz.id }})">
+                        📊 View Results
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📅</div>
+        <h3>No Scheduled Quizzes</h3>
+        <p>No quizzes have been scheduled yet. Check back later!</p>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.scheduled-quizzes-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.page-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.page-header h1 {
+    font-size: 42px;
+    margin-bottom: 10px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.subtitle {
+    color: #64748b;
+    font-size: 16px;
+}
+
+.quizzes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    gap: 24px;
+}
+
+.quiz-card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transition: all 0.3s ease;
+    position: relative;
+    border: 2px solid transparent;
+}
+
+.quiz-card:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    transform: translateY(-2px);
+}
+
+.quiz-card.active {
+    border-color: #10b981;
+}
+
+.quiz-card.upcoming {
+    border-color: #f59e0b;
+}
+
+.quiz-card.expired {
+    border-color: #ef4444;
+    opacity: 0.9;
+}
+
+.quiz-status-badge {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.quiz-status-badge.active {
+    background: #d1fae5;
+    color: #065f46;
+    border: 1px solid #6ee7b7;
+}
+
+.quiz-status-badge.upcoming {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.quiz-status-badge.expired {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.quiz-header {
+    margin-bottom: 20px;
+    padding-right: 100px;
+}
+
+.quiz-title {
+    font-size: 24px;
+    margin: 0 0 8px 0;
+    color: #1f2937;
+}
+
+.quiz-description {
+    color: #6b7280;
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.quiz-info {
+    background: #f9fafb;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.info-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.info-row:last-child {
+    margin-bottom: 0;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.info-icon {
+    font-size: 24px;
+}
+
+.info-label {
+    display: block;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.info-value {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.quiz-schedule {
+    background: #eff6ff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    border: 1px solid #dbeafe;
+}
+
+.schedule-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.schedule-item:last-child {
+    margin-bottom: 0;
+}
+
+.schedule-icon {
+    font-size: 12px;
+}
+
+.schedule-label {
+    font-weight: 600;
+    color: #374151;
+    min-width: 50px;
+}
+
+.schedule-time {
+    color: #6b7280;
+}
+
+.quiz-actions {
+    margin-top: 20px;
+}
+
+.btn-block {
+    width: 100%;
+    padding: 14px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: scale(1.02);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.btn-secondary {
+    background: #9ca3af;
+    color: white;
+    cursor: not-allowed;
+}
+
+.btn-outline {
+    background: white;
+    color: #667eea;
+    border: 2px solid #667eea;
+}
+
+.btn-outline:not([disabled]):hover {
+    background: #667eea;
+    color: white;
+}
+
+.btn-outline[disabled] {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.countdown {
+    font-weight: 700;
+    color: #ef4444;
+}
+
+.material-link {
+    width: 100%;
+}
+
+.btn-link {
+    display: inline-block;
+    padding: 8px 16px;
+    background: #eff6ff;
+    color: #1e40af;
+    text-decoration: none;
+    border-radius: 6px;
+    border: 1px solid #bfdbfe;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.btn-link:hover {
+    background: #dbeafe;
+    transform: translateY(-1px);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+}
+
+.empty-icon {
+    font-size: 80px;
+    margin-bottom: 20px;
+}
+
+.empty-state h3 {
+    font-size: 28px;
+    margin: 0 0 12px 0;
+    color: #1f2937;
+}
+
+.empty-state p {
+    color: #64748b;
+    font-size: 16px;
+}
+
+@media (max-width: 768px) {
+    .quizzes-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .page-header h1 {
+        font-size: 32px;
+    }
+    
+    .quiz-header {
+        padding-right: 80px;
+    }
+}
+</style>
+
+<script>
+function startQuiz(quizId) {
+    if (confirm('Are you sure you want to start this quiz?')) {
+        window.location.href = `/scheduled-quiz/${quizId}/start`;
+    }
+}
+
+function viewResults(quizId) {
+    window.location.href = `/scheduled-quiz/${quizId}/results`;
+}
+
+// Countdown timer update
+function updateCountdowns() {
+    document.querySelectorAll('.countdown').forEach(el => {
+        const target = el.getAttribute('data-target');
+        if (!target) return;
+        
+        const targetTime = new Date(target);
+        const now = new Date();
+        const diff = targetTime - now;
+        
+        if (diff <= 0) {
+            el.textContent = 'Expired';
+            // Reload page to update status
+            setTimeout(() => window.location.reload(), 2000);
+            return;
+        }
+        
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+        
+        if (days > 0) {
+            el.textContent = `${days}d ${hours}h`;
+        } else if (hours > 0) {
+            el.textContent = `${hours}h ${minutes}m`;
+        } else if (minutes > 0) {
+            el.textContent = `${minutes}m ${seconds}s`;
+        } else {
+            el.textContent = `${seconds}s`;
+        }
+    });
+}
+
+// Update countdowns every second
+setInterval(updateCountdowns, 1000);
+updateCountdowns();
+</script>
+{% endblock %}
+

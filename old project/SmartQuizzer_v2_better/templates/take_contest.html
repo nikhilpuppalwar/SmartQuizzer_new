@@ -1,0 +1,1448 @@
+{% extends "base.html" %}
+
+{% block title %}{{ contest.title }} - Contest{% endblock %}
+
+{% block content %}
+<div class="quiz-container">
+    <div class="quiz-header-bar">
+        <div class="quiz-info-left">
+            <h2>{{ contest.title }}</h2>
+            <p class="quiz-subtitle">Contest Quiz</p>
+        </div>
+        <div class="quiz-info-right">
+            <div class="timer-container">
+                <span class="timer-label">⏱️ Time Remaining:</span>
+                <span id="timer" class="timer-display">{{ (remaining_seconds // 60) }}:{{ "%02d"|format(remaining_seconds % 60) }}</span>
+            </div>
+            <div class="progress-info">
+                <span id="progress-text">Question 1 of {{ questions|default([])|length }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="question-container" class="question-card">
+        <div class="question-header">
+            <span class="question-number" id="question-number">Question 1</span>
+            <span class="question-points" id="question-points">1 point</span>
+            <span id="difficulty-badge" class="difficulty-badge difficulty-medium">MEDIUM</span>
+        </div>
+        
+        <div class="question-text" id="question-text">Loading question...</div>
+        
+        <div class="answer-section" id="answer-section">
+            <!-- Dynamically rendered by quiz engine -->
+        </div>
+    </div>
+    
+    <!-- Feedback Container (Outside question card for better visibility) -->
+    <div id="feedback-container" class="feedback-card" style="display: none;">
+        <div id="feedback-header" class="feedback-header">
+            <span id="feedback-icon">✅</span>
+            <span id="feedback-text">Correct!</span>
+        </div>
+        <p id="feedback-explanation">Explanation...</p>
+        <strong id="feedback-hint" style="display: none;">Hint...</strong>
+    </div>
+
+    <div class="quiz-navigation">
+        <button type="button" id="prev-btn" class="btn btn-secondary" style="display: none;">← Previous</button>
+        <button type="button" id="submit-answer-btn" class="btn btn-primary">Submit Answer</button>
+        <button type="button" id="next-btn" class="btn btn-primary" style="display: none;">Next →</button>
+        <button type="button" id="submit-contest-btn" class="btn btn-success" style="display: none;">Submit Contest</button>
+    </div>
+</div>
+
+<style>
+.quiz-container {
+    max-width: 900px;
+    margin: 20px auto;
+    padding: 20px;
+}
+
+.quiz-header-bar {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.quiz-info-left h2 {
+    margin: 0 0 5px 0;
+    font-size: 1.8rem;
+    color: #1f2937;
+}
+
+.quiz-subtitle {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.95rem;
+}
+
+.quiz-info-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.timer-container {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fef3c7;
+    padding: 10px 15px;
+    border-radius: 8px;
+}
+
+.timer-label {
+    font-weight: 600;
+    color: #92400e;
+}
+
+.timer-display {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #92400e;
+    font-family: 'Courier New', monospace;
+}
+
+.timer-display.warning {
+    color: #dc2626;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
+
+.progress-info {
+    font-size: 0.9rem;
+    color: #6b7280;
+}
+
+.question-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.question-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.question-number {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #3b82f6;
+}
+
+.question-points {
+    background: #eff6ff;
+    color: #1e40af;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.question-text {
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #1f2937;
+    margin-bottom: 25px;
+    line-height: 1.6;
+}
+
+.answer-section {
+    margin-top: 20px;
+}
+
+.question-type-indicator {
+    display: inline-block;
+    background: #eff6ff;
+    color: #0c4a6e;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 15px;
+    border-left: 4px solid #3b82f6;
+}
+
+.true-false-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+    .true-false-options {
+        grid-template-columns: 1fr;
+    }
+}
+
+.radio-option, .checkbox-option {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    margin-bottom: 10px;
+    background: #f9fafb;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.radio-option:hover, .checkbox-option:hover {
+    background: #f3f4f6;
+    border-color: #3b82f6;
+    box-shadow: 0 2px 4px rgba(59, 130, 246, 0.1);
+}
+
+.radio-option input[type="radio"],
+.checkbox-option input[type="checkbox"] {
+    margin-right: 12px;
+    cursor: pointer;
+    width: 18px;
+    height: 18px;
+    accent-color: #3b82f6;
+}
+
+.option-text {
+    flex: 1;
+}
+
+.radio-option input[type="radio"]:checked + .option-text,
+.checkbox-option input[type="checkbox"]:checked + .option-text {
+    font-weight: 600;
+    color: #3b82f6;
+}
+
+.short-answer-input, .text-input {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: 'Courier New', monospace;
+    resize: vertical;
+    min-height: 100px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.short-answer-input:focus, .text-input:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.text-input {
+    min-height: auto;
+    height: 44px;
+    padding: 10px 12px;
+}
+
+.error-message {
+    color: #ef4444;
+    background: #fef2f2;
+    padding: 12px;
+    border-radius: 8px;
+    border-left: 4px solid #ef4444;
+    margin: 10px 0;
+}
+
+.quiz-navigation {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 2px solid #e5e7eb;
+}
+
+.btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.btn-primary {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #2563eb;
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-success {
+    background: #10b981;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #059669;
+}
+
+/* Feedback Container Styles */
+.feedback-card {
+    margin-top: 20px;
+    margin-bottom: 20px;
+    padding: 20px;
+    border-radius: 8px;
+    border-left: 4px solid #3b82f6;
+    background: #f0f9ff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.feedback-card.correct {
+    background: #f0fdf4;
+    border-left-color: #10b981;
+}
+
+.feedback-card.incorrect {
+    background: #fef2f2;
+    border-left-color: #ef4444;
+}
+
+.feedback-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.feedback-header.correct {
+    color: #10b981;
+}
+
+.feedback-header.incorrect {
+    color: #ef4444;
+}
+
+#feedback-icon {
+    font-size: 1.5rem;
+}
+
+#feedback-explanation {
+    color: #374151;
+    line-height: 1.6;
+    margin: 0;
+}
+
+#feedback-hint {
+    display: block;
+    margin-top: 10px;
+    color: #6b7280;
+    font-weight: normal;
+}
+
+/* Difficulty Badge */
+.difficulty-badge {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.difficulty-easy {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.difficulty-medium {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.difficulty-hard {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+/* Answer Highlighting */
+.radio-option.correct,
+.checkbox-option.correct {
+    background: #d1fae5;
+    border-color: #10b981;
+}
+
+.radio-option.incorrect,
+.checkbox-option.incorrect {
+    background: #fee2e2;
+    border-color: #ef4444;
+}
+
+.radio-option.user-selected,
+.checkbox-option.user-selected {
+    border-width: 3px;
+}
+
+.answer-section.submitted input,
+.answer-section.submitted textarea {
+    pointer-events: none;
+}
+
+.correct-input {
+    background: #d1fae5 !important;
+    border-color: #10b981 !important;
+}
+
+.incorrect-input {
+    background: #fee2e2 !important;
+    border-color: #ef4444 !important;
+}
+</style>
+
+<script>
+// ============================================================================
+// CONTEST QUIZ ENGINE - Adapted from quiz.js
+// ============================================================================
+
+let currentQuestionIndex = 0;
+const questions = {{ questions|tojson|safe }} || [];
+const totalQuestions = questions.length;
+let remainingSeconds = {{ remaining_seconds|default(0) }};
+let timerInterval;
+let startTime = Date.now();
+
+// Adaptive Engine State
+let currentDifficulty = '{{ contest.difficulty|default("medium") }}';
+let performanceHistory = []; // Array of booleans (correct/incorrect)
+let answeredQuestions = []; // Store question evaluations
+
+// Validate questions
+if (totalQuestions === 0) {
+    console.error('No questions available for this contest');
+    document.getElementById('question-container').innerHTML = 
+        '<div style="text-align: center; padding: 40px; color: #ef4444;">' +
+        '<h3>⚠️ No Questions Available</h3>' +
+        '<p>This contest does not have any questions yet. Please contact an administrator.</p>' +
+        '<a href="/contests" class="btn btn-secondary">← Back to Contests</a>' +
+        '</div>';
+}
+
+// ============================================================================
+// QUIZ ENGINE: Render Answer Options (Adapted from quiz.js)
+// ============================================================================
+function renderAnswerOptions(question) {
+    const answerSection = document.getElementById('answer-section');
+    if (!answerSection) return;
+    
+    answerSection.innerHTML = ''; // Clear previous options
+    const type = question.type || question.question_type;
+    
+    try {
+        // MCQ Single Choice
+        if (type === 'mcq_single') {
+            const options = question.options || [];
+            if (options.length === 0) {
+                answerSection.innerHTML = '<p class="error-message">⚠️ No options available. Please contact support.</p>';
+                return;
+            }
+            
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '📌 Select one answer';
+            answerSection.appendChild(indicator);
+            
+            options.forEach((option, index) => {
+                const label = document.createElement('label');
+                label.className = 'radio-option';
+                label.innerHTML = `
+                    <input type="radio" name="answer" value="${index}" data-option-text="${option}">
+                    <span class="option-text">${option}</span>
+                `;
+                answerSection.appendChild(label);
+            });
+        }
+        // MCQ Multiple Choice
+        else if (type === 'mcq_multiple') {
+            const options = question.options || [];
+            if (options.length < 2) {
+                answerSection.innerHTML = '<p class="error-message">⚠️ No options available. Please contact support.</p>';
+                return;
+            }
+            
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '☑️ Select all that apply';
+            answerSection.appendChild(indicator);
+            
+            options.forEach((option, index) => {
+                const label = document.createElement('label');
+                label.className = 'checkbox-option';
+                label.innerHTML = `
+                    <input type="checkbox" name="answer" value="${index}" data-option-text="${option}">
+                    <span class="option-text">${option}</span>
+                `;
+                answerSection.appendChild(label);
+            });
+        }
+        // True/False Question
+        else if (type === 'true_false') {
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '🔀 True or False';
+            answerSection.appendChild(indicator);
+            
+            const optionsDiv = document.createElement('div');
+            optionsDiv.className = 'true-false-options';
+            
+            ['True', 'False'].forEach((option, index) => {
+                const label = document.createElement('label');
+                label.className = 'radio-option';
+                const value = index === 0 ? 'true' : 'false';
+                label.innerHTML = `
+                    <input type="radio" name="answer" value="${value}">
+                    <span class="option-text">${index === 0 ? '✅' : '❌'} ${option}</span>
+                `;
+                optionsDiv.appendChild(label);
+            });
+            
+            answerSection.appendChild(optionsDiv);
+        }
+        // Short Answer
+        else if (type === 'short_answer') {
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '📝 Short Answer';
+            answerSection.appendChild(indicator);
+            
+            const textarea = document.createElement('textarea');
+            textarea.name = 'answer';
+            textarea.className = 'short-answer-input';
+            textarea.placeholder = 'Write your answer here...';
+            answerSection.appendChild(textarea);
+        }
+        // Fill in the Blank
+        else if (type === 'fill_in_the_blank') {
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '✏️ Fill in the blank';
+            answerSection.appendChild(indicator);
+            
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.name = 'answer';
+            input.className = 'text-input';
+            input.placeholder = 'Enter your answer...';
+            answerSection.appendChild(input);
+        }
+        // Fallback for unknown types
+        else {
+            console.warn('Unknown question type:', type);
+            const indicator = document.createElement('div');
+            indicator.className = 'question-type-indicator';
+            indicator.textContent = '❓ Question';
+            answerSection.appendChild(indicator);
+            
+            // Try to render as text input
+            const textarea = document.createElement('textarea');
+            textarea.name = 'answer';
+            textarea.className = 'short-answer-input';
+            textarea.placeholder = 'Enter your answer here...';
+            answerSection.appendChild(textarea);
+        }
+    } catch (error) {
+        console.error('Error rendering answer options:', error, question);
+        answerSection.innerHTML = '<p class="error-message">Error displaying options for this question.</p>';
+    }
+}
+
+// ============================================================================
+// QUIZ ENGINE: Get User Answer (Adapted from quiz.js)
+// ============================================================================
+function getUserAnswer(question) {
+    const type = question.type || question.question_type;
+    
+    if (type === 'mcq_single') {
+        const selected = document.querySelector('input[name="answer"]:checked');
+        return selected ? parseInt(selected.value, 10) : null;
+    }
+    if (type === 'true_false') {
+        const selected = document.querySelector('input[name="answer"]:checked');
+        return selected ? (selected.value === 'true') : null;
+    }
+    if (type === 'mcq_multiple') {
+        const selected = document.querySelectorAll('input[name="answer"]:checked');
+        return Array.from(selected).map(el => parseInt(el.value, 10));
+    }
+    if (type === 'short_answer' || type === 'fill_in_the_blank') {
+        const input = document.querySelector('textarea[name="answer"]') || 
+                     document.querySelector('input[name="answer"]');
+        return input ? input.value.trim() : '';
+    }
+    return null;
+}
+
+// ============================================================================
+// Display Question
+// ============================================================================
+function showQuestion(index) {
+    if (index < 0 || index >= totalQuestions) return;
+    
+    currentQuestionIndex = index;
+    const question = questions[index];
+    
+    if (!question) {
+        console.error('Question not found at index:', index);
+        return;
+    }
+    
+    // Hide feedback and reset answer section
+    document.getElementById('feedback-container').style.display = 'none';
+    const answerSection = document.getElementById('answer-section');
+    if (answerSection) {
+        answerSection.classList.remove('submitted');
+        // Re-enable all inputs
+        answerSection.querySelectorAll('input, textarea').forEach(input => {
+            input.disabled = false;
+        });
+        // Remove highlighting classes
+        answerSection.querySelectorAll('.radio-option, .checkbox-option').forEach(opt => {
+            opt.classList.remove('correct', 'incorrect', 'user-selected', 'submitted');
+        });
+    }
+    
+    // Update question text
+    document.getElementById('question-text').textContent = question.question || 'No question text';
+    
+    // Update question number and points
+    document.getElementById('question-number').textContent = `Question ${index + 1}`;
+    document.getElementById('question-points').textContent = `${question.points || 1} point${(question.points || 1) > 1 ? 's' : ''}`;
+    
+    // Update difficulty badge
+    updateDifficultyBadge(currentDifficulty);
+    
+    // Update progress
+    document.getElementById('progress-text').textContent = `Question ${index + 1} of ${totalQuestions}`;
+    
+    // Render answer options using quiz engine
+    renderAnswerOptions(question);
+    
+    // Restore saved answer if exists
+    if (userAnswers[question.id] !== undefined) {
+        restoreAnswer(question, userAnswers[question.id]);
+    }
+    
+    // Update navigation buttons
+    const isAnswered = answeredQuestions.find(aq => aq.questionId === question.id);
+    document.getElementById('prev-btn').style.display = index === 0 ? 'none' : 'inline-block';
+    document.getElementById('submit-answer-btn').style.display = isAnswered ? 'none' : 'inline-block';
+    document.getElementById('next-btn').style.display = isAnswered ? 'inline-block' : 'none';
+    document.getElementById('submit-contest-btn').style.display = (index === totalQuestions - 1 && isAnswered) ? 'inline-block' : 'none';
+}
+
+// ============================================================================
+// Submit Answer and Show Feedback
+// ============================================================================
+async function submitAnswer() {
+    const question = questions[currentQuestionIndex];
+    if (!question) return;
+    
+    const userAnswer = getUserAnswer(question);
+    
+    // Validate answer
+    if (userAnswer === null || userAnswer === undefined || 
+        (typeof userAnswer === 'string' && userAnswer.trim() === '') ||
+        (Array.isArray(userAnswer) && userAnswer.length === 0)) {
+        alert('Please select or enter an answer before submitting.');
+        return;
+    }
+    
+    // Disable submit button
+    const submitBtn = document.getElementById('submit-answer-btn');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Evaluating...';
+    }
+    
+    try {
+        // Prepare question data for evaluation
+        const questionData = {
+            question: question.question,
+            question_type: question.type || question.question_type,
+            options: question.options || [],
+            correct_answer: question.correct_answer || null,
+            explanation: question.explanation || null
+        };
+        
+        console.log('Submitting answer for evaluation:', {
+            question_type: questionData.question_type,
+            user_answer: userAnswer,
+            has_correct_answer: questionData.correct_answer !== null
+        });
+        
+        // Evaluate answer with timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+        
+        let response;
+        try {
+            response = await fetch('/api/evaluate-answer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    question: questionData,
+                    user_answer: userAnswer
+                }),
+                signal: controller.signal
+            });
+        } catch (fetchError) {
+            clearTimeout(timeoutId);
+            if (fetchError.name === 'AbortError') {
+                throw new Error('Request timed out. Please check your connection and try again.');
+            }
+            throw fetchError;
+        }
+        clearTimeout(timeoutId);
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Evaluation API error:', errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
+        }
+        
+        const data = await response.json();
+        console.log('Evaluation response:', data);
+        console.log('Response keys:', Object.keys(data));
+        
+        if (!data.success) {
+            throw new Error(data.message || 'Evaluation failed.');
+        }
+        
+        if (!data.evaluation) {
+            console.error('No evaluation in response:', data);
+            throw new Error('No evaluation data returned.');
+        }
+        
+        // Ensure feedback exists, create default if not
+        let feedback = data.feedback;
+        if (!feedback) {
+            console.warn('No feedback in response, creating default');
+            feedback = {
+                status_icon: data.evaluation.is_correct ? '✅' : '❌',
+                status_text: data.evaluation.is_correct ? 'Correct!' : 'Incorrect',
+                explanation: data.evaluation.feedback || question.explanation || 'No explanation available.',
+                hint: ''
+            };
+        }
+        
+        const evaluation = data.evaluation;
+        
+        console.log('Processing evaluation:', {
+            is_correct: evaluation.is_correct,
+            correct_answer: evaluation.correct_answer,
+            feedback_available: !!feedback,
+            evaluation_keys: Object.keys(evaluation)
+        });
+        
+        // Store answer and evaluation
+        userAnswers[question.id] = userAnswer;
+        answeredQuestions.push({
+            questionId: question.id,
+            question: question,
+            userAnswer: userAnswer,
+            evaluation: evaluation,
+            feedback: feedback
+        });
+        
+        // Update performance history for adaptive difficulty
+        performanceHistory.push(evaluation.is_correct);
+        console.log('Performance history updated:', performanceHistory);
+        
+        // Show feedback (pass question for correct answer display) - DO THIS FIRST
+        console.log('Calling showFeedback...');
+        showFeedback(feedback, evaluation, question);
+        
+        // Small delay to ensure feedback is rendered before highlighting
+        setTimeout(() => {
+            // Highlight answers
+            console.log('Calling highlightAnswers...');
+            highlightAnswers(question, evaluation);
+        }, 50);
+        
+        // Reset submit button state FIRST
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit Answer';
+            submitBtn.style.display = 'none';
+            console.log('Submit button hidden');
+        }
+        
+        // Update navigation buttons
+        const nextBtn = document.getElementById('next-btn');
+        const submitContestBtn = document.getElementById('submit-contest-btn');
+        
+        if (currentQuestionIndex < totalQuestions - 1) {
+            if (nextBtn) {
+                nextBtn.style.display = 'inline-block';
+                nextBtn.disabled = false;
+                console.log('Next button shown');
+            }
+        } else {
+            if (submitContestBtn) {
+                submitContestBtn.style.display = 'inline-block';
+                submitContestBtn.disabled = false;
+                console.log('Submit contest button shown');
+            }
+        }
+        
+        // Force UI update
+        requestAnimationFrame(() => {
+            // Update adaptive difficulty (non-blocking)
+            updateAdaptiveDifficulty().catch(err => {
+                console.error('Adaptive difficulty update failed (non-critical):', err);
+            });
+        });
+        
+        console.log('✅ Answer submitted successfully, feedback displayed, buttons updated');
+        
+    } catch (error) {
+        console.error('Error submitting answer:', error);
+        console.error('Error details:', {
+            message: error.message,
+            stack: error.stack,
+            question: question
+        });
+        
+        // Show user-friendly error message
+        alert(`Error evaluating answer: ${error.message}\n\nPlease check the browser console for details.`);
+        
+        // Always re-enable button on error
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit Answer';
+        }
+        
+        // Re-enable inputs
+        const answerSection = document.getElementById('answer-section');
+        if (answerSection) {
+            answerSection.querySelectorAll('input, textarea').forEach(input => {
+                input.disabled = false;
+            });
+        }
+    }
+}
+
+// ============================================================================
+// Show Feedback (Matching quiz.js implementation)
+// ============================================================================
+function showFeedback(feedback, evaluation, question) {
+    const feedbackContainer = document.getElementById('feedback-container');
+    const feedbackIcon = document.getElementById('feedback-icon');
+    const feedbackText = document.getElementById('feedback-text');
+    const feedbackExplanation = document.getElementById('feedback-explanation');
+    const feedbackHint = document.getElementById('feedback-hint');
+    const feedbackHeader = document.getElementById('feedback-header');
+    
+    if (!feedbackContainer || !feedbackIcon || !feedbackText || !feedbackExplanation || !feedbackHeader) {
+        console.error('Feedback elements not found:', {
+            container: !!feedbackContainer,
+            icon: !!feedbackIcon,
+            text: !!feedbackText,
+            explanation: !!feedbackExplanation,
+            header: !!feedbackHeader
+        });
+        return;
+    }
+    
+    console.log('Showing feedback:', {
+        is_correct: evaluation.is_correct,
+        feedback: feedback,
+        evaluation: evaluation
+    });
+    
+    // Show the feedback container with animation
+    feedbackContainer.style.display = 'block';
+    feedbackContainer.style.opacity = '0';
+    setTimeout(() => {
+        feedbackContainer.style.transition = 'opacity 0.3s ease-in';
+        feedbackContainer.style.opacity = '1';
+    }, 10);
+    
+    // Scroll to feedback for better visibility
+    setTimeout(() => {
+        feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 100);
+    
+    // Set icon and text
+    feedbackIcon.textContent = feedback.status_icon || (evaluation.is_correct ? '✅' : '❌');
+    feedbackText.textContent = feedback.status_text || (evaluation.is_correct ? 'Correct!' : 'Incorrect');
+    
+    // Build explanation with correct answer if wrong
+    let explanationText = feedback.explanation || evaluation.feedback || 'No explanation available.';
+    
+    // If incorrect, show the correct answer prominently
+    if (!evaluation.is_correct && question) {
+        const correctAnswerText = getCorrectAnswerText(question, evaluation);
+        if (correctAnswerText) {
+            explanationText += `\n\n<strong style="color: #10b981; font-size: 1.05em;">✓ Correct Answer: ${correctAnswerText}</strong>`;
+        } else {
+            // Fallback: show the correct answer from evaluation
+            const evalCorrect = evaluation.correct_answer;
+            if (evalCorrect !== null && evalCorrect !== undefined) {
+                explanationText += `\n\n<strong style="color: #10b981; font-size: 1.05em;">✓ Correct Answer: ${evalCorrect}</strong>`;
+            }
+        }
+    }
+    
+    // Set explanation (use innerHTML to support HTML formatting)
+    feedbackExplanation.innerHTML = explanationText.replace(/\n/g, '<br>');
+    
+    // Handle hint
+    if (feedback.hint) {
+        feedbackHint.textContent = feedback.hint;
+        feedbackHint.style.display = 'block';
+    } else {
+        feedbackHint.style.display = 'none';
+    }
+    
+    // Apply correct/incorrect styling
+    const correctnessClass = evaluation.is_correct ? 'correct' : 'incorrect';
+    feedbackContainer.className = `feedback-card ${correctnessClass}`;
+    feedbackHeader.className = `feedback-header ${correctnessClass}`;
+    
+    console.log('Feedback displayed successfully');
+}
+
+// ============================================================================
+// Get Correct Answer Text for Display
+// ============================================================================
+function getCorrectAnswerText(question, evaluation) {
+    const type = question.type || question.question_type;
+    const options = question.options || [];
+    const correctAnswer = evaluation.correct_answer;
+    
+    if (type === 'mcq_single') {
+        if (typeof correctAnswer === 'number' && correctAnswer >= 0 && correctAnswer < options.length) {
+            return `${String.fromCharCode(65 + correctAnswer)}: ${options[correctAnswer]}`;
+        }
+    } else if (type === 'mcq_multiple') {
+        if (Array.isArray(correctAnswer) && correctAnswer.length > 0) {
+            const correctOptions = correctAnswer
+                .filter(idx => idx >= 0 && idx < options.length)
+                .map(idx => `${String.fromCharCode(65 + idx)}: ${options[idx]}`)
+                .join(', ');
+            return correctOptions || null;
+        }
+    } else if (type === 'true_false') {
+        return correctAnswer === true ? 'True' : correctAnswer === false ? 'False' : null;
+    } else if (type === 'short_answer' || type === 'fill_in_the_blank') {
+        return correctAnswer ? String(correctAnswer) : null;
+    }
+    
+    return null;
+}
+
+// ============================================================================
+// Highlight Answers (Matching quiz.js implementation)
+// ============================================================================
+function highlightAnswers(question, evaluation) {
+    const answerSection = document.getElementById('answer-section');
+    if (!answerSection) {
+        console.warn('Answer section not found for highlighting');
+        return;
+    }
+    
+    const type = question.type || question.question_type;
+    const optionsUI = answerSection.querySelectorAll('.radio-option, .checkbox-option');
+    
+    // Disable all inputs within the options area
+    answerSection.querySelectorAll('input, textarea').forEach(input => {
+        input.disabled = true;
+    });
+    // Add a class to indicate submission state for styling
+    answerSection.classList.add('submitted');
+    
+    console.log('Highlighting answers:', {
+        type: type,
+        correct_answer: evaluation.correct_answer,
+        is_correct: evaluation.is_correct
+    });
+    
+    try {
+        if (type === 'mcq_single' || type === 'true_false') {
+            // Ensure correct_answer from evaluation is used and is a string for comparison
+            let correctValue = evaluation.correct_answer;
+            
+            // Convert to string for comparison
+            if (type === 'mcq_single') {
+                // For MCQ single, correct_answer is the index (number)
+                correctValue = String(correctValue);
+            } else if (type === 'true_false') {
+                // For true/false, convert boolean to string
+                if (correctValue === true) {
+                    correctValue = 'true';
+                } else if (correctValue === false) {
+                    correctValue = 'false';
+                } else {
+                    correctValue = String(correctValue);
+                }
+            } else {
+                correctValue = String(correctValue);
+            }
+            
+            console.log('Comparing correct value:', correctValue, 'with input values');
+            
+            optionsUI.forEach(optionEl => {
+                const input = optionEl.querySelector('input');
+                if (!input) return; // Skip if no input found
+                optionEl.classList.add('submitted'); // Add class to parent div
+                
+                console.log('Checking option:', {
+                    input_value: input.value,
+                    correct_value: correctValue,
+                    is_checked: input.checked,
+                    matches: input.value === correctValue
+                });
+                
+                if (input.value === correctValue) {
+                    optionEl.classList.add('correct');
+                    console.log('Marked as correct');
+                } else if (input.checked) {
+                    optionEl.classList.add('incorrect', 'user-selected');
+                    console.log('Marked as incorrect (user selected)');
+                }
+            });
+        } else if (type === 'mcq_multiple') {
+            // Ensure correct_answer is an array and map to strings
+            const correctValues = new Set((evaluation.correct_answer || []).map(String));
+            optionsUI.forEach(optionEl => {
+                const input = optionEl.querySelector('input');
+                if (!input) return;
+                optionEl.classList.add('submitted');
+                if (correctValues.has(input.value)) {
+                    optionEl.classList.add('correct');
+                } else if (input.checked) {
+                    optionEl.classList.add('incorrect', 'user-selected');
+                }
+            });
+        } else if (type === 'short_answer' || type === 'fill_in_the_blank') {
+            const input = answerSection.querySelector('textarea[name="answer"]') || 
+                         answerSection.querySelector('input[name="answer"]');
+            if (input) {
+                input.disabled = true;
+                // Add classes instead of inline styles for better CSS control
+                input.classList.add(evaluation.is_correct ? 'correct-input' : 'incorrect-input');
+                // Add submitted class to parent
+                const parent = input.closest('.answer-section');
+                if (parent) parent.classList.add('submitted');
+            }
+        }
+        
+        console.log('Answer highlighting completed');
+    } catch (error) {
+        console.error('Error highlighting answers:', error, question, evaluation);
+    }
+}
+
+// ============================================================================
+// Restore Answer (when navigating back)
+// ============================================================================
+function restoreAnswer(question, savedAnswer) {
+    const type = question.type || question.question_type;
+    
+    if (type === 'mcq_single' || type === 'true_false') {
+        const value = type === 'true_false' ? (savedAnswer ? 'true' : 'false') : String(savedAnswer);
+        const input = document.querySelector(`input[name="answer"][value="${value}"]`);
+        if (input) input.checked = true;
+    } else if (type === 'mcq_multiple') {
+        if (Array.isArray(savedAnswer)) {
+            savedAnswer.forEach(val => {
+                const input = document.querySelector(`input[name="answer"][value="${val}"]`);
+                if (input) input.checked = true;
+            });
+        }
+    } else if (type === 'short_answer' || type === 'fill_in_the_blank') {
+        const input = document.querySelector('textarea[name="answer"]') || 
+                     document.querySelector('input[name="answer"]');
+        if (input) input.value = savedAnswer;
+    }
+}
+
+// ============================================================================
+// Update Adaptive Difficulty
+// ============================================================================
+async function updateAdaptiveDifficulty() {
+    // Need at least 2 answers to adjust difficulty
+    if (performanceHistory.length < 2) {
+        console.log('Not enough answers yet for adaptive difficulty (need 2, have ' + performanceHistory.length + ')');
+        return;
+    }
+    
+    try {
+        console.log('Updating adaptive difficulty:', {
+            performance_history: performanceHistory,
+            current_difficulty: currentDifficulty,
+            history_length: performanceHistory.length
+        });
+        
+        const response = await fetch('/api/update-difficulty', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                performance_history: performanceHistory,
+                current_difficulty: currentDifficulty
+            })
+        });
+        
+        if (!response.ok) {
+            const errorText = await response.text();
+            console.warn(`Failed to update difficulty: ${response.status} - ${errorText}`);
+            return;
+        }
+        
+        const data = await response.json();
+        console.log('Difficulty update response:', data);
+        
+        if (data.success && data.difficulty_changed) {
+            const oldDifficulty = currentDifficulty;
+            currentDifficulty = data.recommended_difficulty;
+            console.log(`✅ Adaptive difficulty updated: ${oldDifficulty} -> ${currentDifficulty}`);
+            
+            // Update difficulty badge
+            updateDifficultyBadge(currentDifficulty);
+            
+            // Show notification
+            showDifficultyChangeNotification(oldDifficulty, currentDifficulty);
+        } else if (data.success) {
+            console.log(`Difficulty remains: ${currentDifficulty}`);
+        } else {
+            console.warn(`Difficulty update failed: ${data.message || 'Unknown error'}`);
+        }
+    } catch (error) {
+        console.error('Error updating adaptive difficulty:', error);
+        // Don't block the UI if difficulty update fails
+    }
+}
+
+// ============================================================================
+// Update Difficulty Badge
+// ============================================================================
+function updateDifficultyBadge(difficulty) {
+    const badge = document.getElementById('difficulty-badge');
+    if (!badge) return;
+    
+    badge.textContent = difficulty.toUpperCase();
+    badge.className = `difficulty-badge difficulty-${difficulty}`;
+}
+
+// ============================================================================
+// Show Difficulty Change Notification
+// ============================================================================
+function showDifficultyChangeNotification(oldDiff, newDiff) {
+    const icon = newDiff === 'hard' ? '🔥' : newDiff === 'easy' ? '✨' : '⚡';
+    const message = `${icon} Difficulty adjusted: ${oldDiff.charAt(0).toUpperCase() + oldDiff.slice(1)} → ${newDiff.charAt(0).toUpperCase() + newDiff.slice(1)}`;
+    
+    // Show a temporary notification
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: #3b82f6;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 10000;
+        font-weight: 600;
+        animation: slideIn 0.3s ease-out;
+    `;
+    notification.textContent = message;
+    document.body.appendChild(notification);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => notification.remove(), 300);
+    }, 3000);
+}
+
+// Add animation styles
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideIn {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    @keyframes slideOut {
+        from {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
+`;
+document.head.appendChild(style);
+
+// ============================================================================
+// Navigation Functions
+// ============================================================================
+function nextQuestion() {
+    if (currentQuestionIndex < totalQuestions - 1) {
+        showQuestion(currentQuestionIndex + 1);
+    }
+}
+
+function previousQuestion() {
+    if (currentQuestionIndex > 0) {
+        showQuestion(currentQuestionIndex - 1);
+    }
+}
+
+// ============================================================================
+// Collect All Answers
+// ============================================================================
+function collectAnswers() {
+    const answers = [];
+    
+    questions.forEach((question, index) => {
+        // Temporarily show this question to get answer
+        const currentIndex = currentQuestionIndex;
+        showQuestion(index);
+        
+        // Small delay to ensure DOM is updated
+        setTimeout(() => {
+            const userAnswer = getUserAnswer(question);
+            
+            if (userAnswer !== null && 
+                userAnswer !== undefined && 
+                userAnswer !== '' && 
+                !(Array.isArray(userAnswer) && userAnswer.length === 0)) {
+                answers.push({
+                    question_id: question.id,
+                    answer: userAnswer
+                });
+            }
+        }, 0);
+    });
+    
+    // Restore current question view
+    setTimeout(() => {
+        showQuestion(currentIndex);
+    }, 100);
+    
+    return answers;
+}
+
+// Better approach: Store answers as user navigates
+const userAnswers = {};
+
+function saveCurrentAnswer() {
+    const question = questions[currentQuestionIndex];
+    if (question) {
+        const answer = getUserAnswer(question);
+        if (answer !== null && answer !== undefined && answer !== '') {
+            userAnswers[question.id] = answer;
+        }
+    }
+}
+
+function collectAllAnswers() {
+    // Save current answer first
+    saveCurrentAnswer();
+    
+    const answers = [];
+    questions.forEach(question => {
+        if (userAnswers.hasOwnProperty(question.id)) {
+            answers.push({
+                question_id: question.id,
+                answer: userAnswers[question.id]
+            });
+        }
+    });
+    
+    return answers;
+}
+
+// Update navigation to save answers
+const originalNext = nextQuestion;
+const originalPrev = previousQuestion;
+
+nextQuestion = function() {
+    saveCurrentAnswer();
+    originalNext();
+};
+
+previousQuestion = function() {
+    saveCurrentAnswer();
+    originalPrev();
+};
+
+// ============================================================================
+// Timer Functions
+// ============================================================================
+function startTimer() {
+    timerInterval = setInterval(() => {
+        remainingSeconds--;
+        
+        if (remainingSeconds <= 0) {
+            clearInterval(timerInterval);
+            submitContest(true); // Auto-submit
+            return;
+        }
+        
+        updateTimerDisplay();
+        
+        // Warning when less than 5 minutes
+        if (remainingSeconds <= 300) {
+            document.getElementById('timer').classList.add('warning');
+        }
+    }, 1000);
+}
+
+function updateTimerDisplay() {
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = remainingSeconds % 60;
+    document.getElementById('timer').textContent = `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+// ============================================================================
+// Submit Contest
+// ============================================================================
+function submitContest(isAutoSubmit = false) {
+    if (!isAutoSubmit) {
+        if (!confirm('Are you sure you want to submit the contest? You cannot change your answers after submission.')) {
+            return;
+        }
+    }
+    
+    const answers = collectAllAnswers();
+    const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+    
+    // Validate that we have answers
+    if (answers.length === 0) {
+        if (!isAutoSubmit) {
+            alert('Please answer at least one question before submitting.');
+        }
+        return;
+    }
+    
+    console.log('Submitting contest with', answers.length, 'answers');
+    console.log('Answers:', answers);
+    
+    // Disable form and show loading
+    const submitBtn = document.getElementById('submit-contest-btn');
+    const nextBtn = document.getElementById('next-btn');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+    }
+    if (nextBtn) nextBtn.disabled = true;
+    
+    fetch('{{ url_for("start_contest", contest_id=contest.id) }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+            answers: answers,
+            elapsed_seconds: elapsedSeconds
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.text().then(text => {
+                let errorData;
+                try {
+                    errorData = JSON.parse(text);
+                } catch (e) {
+                    errorData = { message: text || `Server error (${response.status})` };
+                }
+                throw new Error(errorData.message || `Server error (${response.status})`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log('Submission response:', data);
+        if (data.success) {
+            // Clear timer
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            // Redirect to results
+            window.location.href = '{{ url_for("contest_results", contest_id=contest.id) }}';
+        } else {
+            throw new Error(data.message || 'Unknown error occurred');
+        }
+    })
+    .catch(error => {
+        console.error('Error submitting contest:', error);
+        alert('Error submitting contest: ' + (error.message || 'An error occurred. Please try again.'));
+        // Re-enable buttons
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Submit Contest';
+        }
+        if (nextBtn) nextBtn.disabled = false;
+    });
+}
+
+// ============================================================================
+// Initialize
+// ============================================================================
+document.addEventListener('DOMContentLoaded', () => {
+    // Set up event listeners
+    document.getElementById('next-btn').addEventListener('click', nextQuestion);
+    document.getElementById('prev-btn').addEventListener('click', previousQuestion);
+    document.getElementById('submit-answer-btn').addEventListener('click', submitAnswer);
+    document.getElementById('submit-contest-btn').addEventListener('click', () => submitContest(false));
+    
+    // Initialize difficulty badge
+    updateDifficultyBadge(currentDifficulty);
+    
+    // Show first question
+    showQuestion(0);
+    
+    // Start timer
+    startTimer();
+    
+    // Save answer when leaving page
+    window.addEventListener('beforeunload', saveCurrentAnswer);
+});
+</script>
+{% endblock %}

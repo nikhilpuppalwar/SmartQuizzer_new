@@ -1,0 +1,1033 @@
+{% extends "base.html" %}
+
+{% block title %}Admin - Contest Management{% endblock %}
+
+{% block content %}
+<div class="admin-contests-container">
+    <!-- Page Header with Stats -->
+    <div class="page-header">
+        <div class="header-content">
+            <h1>🏆 Contest Management</h1>
+            <p class="subtitle">Create, manage, and monitor LeetCode-style competitions</p>
+        </div>
+        <div class="header-stats">
+            <div class="stat-mini">
+                <span class="stat-value">{{ contests|length }}</span>
+                <span class="stat-label">Total</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="admin-toolbar">
+        <div class="toolbar-left">
+            <div class="search-box">
+                <input type="text" id="contest-search" class="search-input" placeholder="🔍 Search contests...">
+            </div>
+            <div class="filter-group">
+                <select id="status-filter" class="filter-select">
+                    <option value="">All Status</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="active">Active</option>
+                    <option value="ended">Ended</option>
+                </select>
+                <select id="difficulty-filter" class="filter-select">
+                    <option value="">All Difficulty</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+        </div>
+        <div class="toolbar-right">
+            <button class="btn btn-primary btn-lg" onclick="showCreateContestModal()">
+                <span class="btn-icon">➕</span>
+                Create New Contest
+            </button>
+        </div>
+    </div>
+
+    <!-- Contests Table -->
+    <div class="contests-table-wrapper">
+        <div class="table-header-info">
+            <h2 class="section-title">All Contests</h2>
+        </div>
+
+        <!-- Table View -->
+        <div id="table-view" class="view-container active">
+            {% if contests %}
+            <div class="table-responsive">
+                <table class="contests-table">
+                    <thead>
+                        <tr>
+                            <th class="col-id">ID</th>
+                            <th class="col-title">Title</th>
+                            <th class="col-material">Material</th>
+                            <th class="col-duration">Duration</th>
+                            <th class="col-questions">Questions</th>
+                            <th class="col-difficulty">Difficulty</th>
+                            <th class="col-timeline">Timeline</th>
+                            <th class="col-status">Status</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contests-tbody">
+                        {% for contest in contests %}
+                        <tr class="contest-row" data-contest-id="{{ contest.id }}" data-status="{% if now < contest.start_time %}upcoming{% elif contest.start_time <= now <= contest.end_time %}active{% else %}ended{% endif %}" data-difficulty="{{ contest.difficulty }}" data-title="{{ contest.title }}">
+                            <td class="col-id"><span class="badge-id">#{{ contest.id }}</span></td>
+                            <td class="col-title">
+                                <div class="title-content">
+                                    <strong>{{ contest.title }}</strong>
+                                    {% if contest.description %}
+                                    <small class="description-preview">{{ contest.description[:60] }}{% if contest.description|length > 60 %}...{% endif %}</small>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="col-material">
+                                <span class="material-tag">{{ contest.material.title if contest.material else 'N/A' }}</span>
+                            </td>
+                            <td class="col-duration"><span class="time-badge">⏱️ {{ contest.duration_minutes }}m</span></td>
+                            <td class="col-questions"><span class="questions-badge">📝 {{ contest.total_questions }}</span></td>
+                            <td class="col-difficulty">
+                                <span class="difficulty-badge {{ contest.difficulty }}">
+                                    {% if contest.difficulty == 'easy' %}🟢{% elif contest.difficulty == 'medium' %}🟡{% else %}🔴{% endif %}
+                                    {{ contest.difficulty|title }}
+                                </span>
+                            </td>
+                            <td class="col-timeline">
+                                <div class="timeline-info">
+                                    <div class="time-item">
+                                        <span class="time-label">Start:</span>
+                                        <span class="time-value">{{ contest.start_time.strftime('%m/%d %H:%M') }}</span>
+                                    </div>
+                                    <div class="time-item">
+                                        <span class="time-label">End:</span>
+                                        <span class="time-value">{{ contest.end_time.strftime('%m/%d %H:%M') }}</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="col-status">
+                                {% if now < contest.start_time %}
+                                    <span class="status-badge upcoming">📅 Upcoming</span>
+                                {% elif contest.start_time <= now <= contest.end_time %}
+                                    <span class="status-badge active">🟢 Active</span>
+                                {% else %}
+                                    <span class="status-badge ended">⏹️ Ended</span>
+                                {% endif %}
+                            </td>
+                            <td class="col-actions">
+                                <div class="action-buttons">
+                                    <button class="btn btn-sm btn-info" title="Edit Contest" onclick="editContest({{ contest.id }})">✏️</button>
+                                    <a href="{{ url_for('contest_results', contest_id=contest.id) }}" class="btn btn-sm btn-secondary" title="View Results">📊</a>
+                                    <button class="btn btn-sm btn-danger" title="Delete Contest" onclick="confirmDeleteContest({{ contest.id }})">🗑️</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">🎯</div>
+                <h3>No Contests Yet</h3>
+                <p>Get started by creating your first contest!</p>
+                <button class="btn btn-primary" onclick="showCreateContestModal()">Create Contest</button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Create/Edit Contest Modal -->
+<div id="contest-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modal-title">Create New Contest</h3>
+            <span class="close" onclick="closeContestModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="contest-form">
+                <!-- Basic Info Section -->
+                <div class="form-section">
+                    <h4 class="section-header">📋 Basic Information</h4>
+                    <div class="form-group">
+                        <label for="contest-title">Title <span class="required">*</span></label>
+                        <input type="text" id="contest-title" name="title" required placeholder="e.g., Python Fundamentals Challenge">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contest-description">Description</label>
+                        <textarea id="contest-description" name="description" rows="3" placeholder="Describe your contest..."></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contest-material">Learning Material <span class="required">*</span></label>
+                        <select id="contest-material" name="material_id" required>
+                            <option value="">Select a material...</option>
+                            {% for material in materials %}
+                            <option value="{{ material.id }}">{{ material.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Schedule Section -->
+                <div class="form-section">
+                    <h4 class="section-header">📅 Schedule</h4>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="contest-start-time">Start Date & Time <span class="required">*</span></label>
+                            <input type="datetime-local" id="contest-start-time" name="start_time" required>
+                            <small>When the contest becomes available</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="contest-end-time">End Date & Time <span class="required">*</span></label>
+                            <input type="datetime-local" id="contest-end-time" name="end_time" required>
+                            <small>When submissions close</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quiz Settings Section -->
+                <div class="form-section">
+                    <h4 class="section-header">⚙️ Quiz Settings</h4>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="contest-duration">Duration (minutes) <span class="required">*</span></label>
+                            <input type="number" id="contest-duration" name="duration_minutes" min="5" max="480" value="60" required>
+                            <small>How long participants have to complete</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="contest-questions">Number of Questions <span class="required">*</span></label>
+                            <input type="number" id="contest-questions" name="total_questions" min="5" max="30" value="10" required>
+                            <small>Total questions in contest</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contest-difficulty">Difficulty Level <span class="required">*</span></label>
+                        <select id="contest-difficulty" name="difficulty" required>
+                            <option value="easy">🟢 Easy</option>
+                            <option value="medium" selected>🟡 Medium</option>
+                            <option value="hard">🔴 Hard</option>
+                        </select>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeContestModal()">Cancel</button>
+            <button class="btn btn-primary" id="submit-btn" onclick="submitContestForm()">Create Contest</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delete-confirmation-modal" class="modal" style="display: none;">
+    <div class="modal-content modal-small">
+        <div class="modal-header">
+            <h3>Confirm Delete</h3>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete this contest? This action cannot be undone.</p>
+            <p id="delete-confirm-message" class="warning-text"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+            <button class="btn btn-danger" onclick="proceedDelete()">Delete Contest</button>
+        </div>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary: #3b82f6;
+    --primary-dark: #2563eb;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --light-gray: #f9fafb;
+    --gray: #6b7280;
+    --dark-gray: #374151;
+    --border: #e5e7eb;
+}
+
+.admin-contests-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    gap: 20px;
+}
+
+.header-content h1 {
+    font-size: 2.5rem;
+    margin: 0 0 8px 0;
+    color: #1f2937;
+}
+
+.subtitle {
+    color: var(--gray);
+    font-size: 1.1rem;
+    margin: 0;
+}
+
+.header-stats {
+    display: flex;
+    gap: 15px;
+}
+
+.stat-mini {
+    background: white;
+    border-radius: 10px;
+    padding: 15px 20px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.stat-value {
+    display: block;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.stat-label {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--gray);
+    margin-top: 4px;
+}
+
+.admin-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 25px;
+    flex-wrap: wrap;
+}
+
+.toolbar-left {
+    display: flex;
+    gap: 12px;
+    flex: 1;
+    min-width: 300px;
+}
+
+.search-box {
+    flex: 1;
+    min-width: 200px;
+}
+
+.search-input {
+    width: 100%;
+    padding: 10px 15px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.filter-group {
+    display: flex;
+    gap: 10px;
+}
+
+.filter-select {
+    padding: 10px 12px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.filter-select:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+
+.toolbar-right {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-lg {
+    padding: 12px 24px !important;
+    font-size: 1.05rem !important;
+}
+
+.btn-icon {
+    margin-right: 8px;
+}
+
+.contests-table-wrapper {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    overflow: hidden;
+}
+
+.table-header-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 25px;
+    border-bottom: 2px solid var(--border);
+}
+
+.section-title {
+    font-size: 1.5rem;
+    margin: 0;
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.contests-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.contests-table th {
+    background: var(--light-gray);
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--dark-gray);
+    border-bottom: 2px solid var(--border);
+    font-size: 0.95rem;
+}
+
+.contests-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+}
+
+.contests-table tbody tr {
+    transition: background-color 0.2s;
+}
+
+.contests-table tbody tr:hover {
+    background-color: var(--light-gray);
+}
+
+.col-id { width: 60px; }
+.col-title { min-width: 200px; }
+.col-material { min-width: 150px; }
+.col-duration { width: 100px; }
+.col-questions { width: 100px; }
+.col-difficulty { width: 110px; }
+.col-timeline { min-width: 150px; }
+.col-status { width: 110px; }
+.col-actions { width: 120px; }
+
+.badge-id {
+    background: var(--primary);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.title-content strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.description-preview {
+    color: var(--gray);
+    display: block;
+    font-size: 0.85rem;
+}
+
+.material-tag {
+    background: #dbeafe;
+    color: #0c4a6e;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+}
+
+.time-badge, .questions-badge {
+    background: var(--light-gray);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.difficulty-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.difficulty-badge.easy {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.difficulty-badge.medium {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.difficulty-badge.hard {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.timeline-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.time-item {
+    display: flex;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+
+.time-label {
+    font-weight: 600;
+    color: var(--dark-gray);
+    min-width: 40px;
+}
+
+.time-value {
+    color: var(--gray);
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.status-badge.upcoming {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-badge.active {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.status-badge.ended {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.btn {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-sm {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: white;
+}
+
+.btn-primary:hover {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
+}
+
+.btn-secondary {
+    background: var(--gray);
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-info {
+    background: #60a5fa;
+    color: white;
+}
+
+.btn-info:hover {
+    background: #3b82f6;
+}
+
+.btn-danger {
+    background: var(--danger);
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #dc2626;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+}
+
+.empty-icon {
+    font-size: 3.5rem;
+    margin-bottom: 15px;
+}
+
+.empty-state h3 {
+    font-size: 1.5rem;
+    color: #1f2937;
+    margin: 0 0 8px 0;
+}
+
+.empty-state p {
+    color: var(--gray);
+    margin: 0 0 20px 0;
+}
+
+/* Modal Styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    overflow-y: auto;
+}
+
+.modal-content {
+    background: white;
+    margin: 40px auto;
+    padding: 0;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 700px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    animation: slideDown 0.3s ease-out;
+}
+
+.modal-small {
+    max-width: 400px;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 24px 25px;
+    border-bottom: 2px solid var(--border);
+}
+
+.modal-header h3 {
+    margin: 0;
+    font-size: 1.5rem;
+    color: #1f2937;
+}
+
+.close {
+    font-size: 2rem;
+    font-weight: bold;
+    cursor: pointer;
+    color: var(--gray);
+    transition: color 0.2s;
+}
+
+.close:hover {
+    color: #1f2937;
+}
+
+.modal-body {
+    padding: 25px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.form-section {
+    margin-bottom: 25px;
+}
+
+.section-header {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--dark-gray);
+    margin: 0 0 15px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.form-group {
+    margin-bottom: 18px;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: var(--dark-gray);
+    font-size: 0.95rem;
+}
+
+.required {
+    color: var(--danger);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 11px 13px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    font-family: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    box-sizing: border-box;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.form-group textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+
+.form-group small {
+    display: block;
+    margin-top: 6px;
+    color: var(--gray);
+    font-size: 0.85rem;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px 25px;
+    border-top: 2px solid var(--border);
+}
+
+.warning-text {
+    color: var(--danger);
+    font-weight: 500;
+    margin-top: 10px;
+}
+
+@media (max-width: 768px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .header-stats {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .admin-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .toolbar-left {
+        flex-direction: column;
+    }
+
+    .filter-group {
+        flex-direction: column;
+    }
+
+    .toolbar-right {
+        width: 100%;
+    }
+
+    .toolbar-right .btn {
+        width: 100%;
+    }
+
+    .contests-table {
+        font-size: 0.85rem;
+    }
+
+    .contests-table th,
+    .contests-table td {
+        padding: 10px 12px;
+    }
+
+    .action-buttons {
+        flex-direction: column;
+    }
+}
+</style>
+
+<script>
+let currentEditingContestId = null;
+let deleteTargetId = null;
+
+function showCreateContestModal() {
+    currentEditingContestId = null;
+    document.getElementById('modal-title').textContent = 'Create New Contest';
+    document.getElementById('submit-btn').textContent = 'Create Contest';
+    document.getElementById('contest-form').reset();
+    document.getElementById('contest-modal').style.display = 'block';
+}
+
+function closeContestModal() {
+    document.getElementById('contest-modal').style.display = 'none';
+    currentEditingContestId = null;
+}
+
+function closeDeleteModal() {
+    document.getElementById('delete-confirmation-modal').style.display = 'none';
+    deleteTargetId = null;
+}
+
+function editContest(contestId) {
+    currentEditingContestId = contestId;
+    document.getElementById('modal-title').textContent = 'Edit Contest';
+    document.getElementById('submit-btn').textContent = 'Update Contest';
+    
+    fetch(`/admin/contest/${contestId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const contest = data.contest;
+                document.getElementById('contest-title').value = contest.title;
+                document.getElementById('contest-description').value = contest.description || '';
+                document.getElementById('contest-material').value = contest.material_id;
+                document.getElementById('contest-start-time').value = contest.start_time.slice(0, 16);
+                document.getElementById('contest-end-time').value = contest.end_time.slice(0, 16);
+                document.getElementById('contest-duration').value = contest.duration_minutes;
+                document.getElementById('contest-questions').value = contest.total_questions;
+                document.getElementById('contest-difficulty').value = contest.difficulty;
+                
+                document.getElementById('contest-modal').style.display = 'block';
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to load contest details');
+        });
+}
+
+function confirmDeleteContest(contestId) {
+    deleteTargetId = contestId;
+    const row = document.querySelector(`[data-contest-id="${contestId}"]`);
+    const title = row.querySelector('.col-title strong').textContent;
+    document.getElementById('delete-confirm-message').textContent = `Deleting: "${title}"`;
+    document.getElementById('delete-confirmation-modal').style.display = 'block';
+}
+
+function proceedDelete() {
+    if (!deleteTargetId) return;
+    
+    fetch(`/admin/contest/${deleteTargetId}/delete`, {
+        method: 'DELETE',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Contest deleted successfully');
+            location.reload();
+        } else {
+            alert('Error deleting contest: ' + data.message);
+        }
+        closeDeleteModal();
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error deleting contest');
+        closeDeleteModal();
+    });
+}
+
+function submitContestForm() {
+    const form = document.getElementById('contest-form');
+    const formData = new FormData(form);
+    
+    const title = formData.get('title').trim();
+    const material_id = formData.get('material_id');
+    const start_time = formData.get('start_time');
+    const end_time = formData.get('end_time');
+    
+    if (!title || !material_id || !start_time || !end_time) {
+        alert('Please fill in all required fields');
+        return;
+    }
+    
+    const data = {
+        title: title,
+        description: formData.get('description').trim(),
+        material_id: material_id,
+        start_time: new Date(start_time).toISOString(),
+        end_time: new Date(end_time).toISOString(),
+        duration_minutes: parseInt(formData.get('duration_minutes')) || 60,
+        total_questions: parseInt(formData.get('total_questions')) || 10,
+        difficulty: formData.get('difficulty') || 'medium'
+    };
+    
+    const submitBtn = document.getElementById('submit-btn');
+    const originalText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '⏳ Processing...';
+    
+    const url = currentEditingContestId 
+        ? `/admin/contest/${currentEditingContestId}/update`
+        : '/admin/create-contest';
+    const method = currentEditingContestId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(data => {
+                throw new Error(data.message || `Server error (${response.status})`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            const message = currentEditingContestId 
+                ? 'Contest updated successfully'
+                : `Contest created with ${data.questions_generated || 0} questions`;
+            alert('✅ ' + message);
+            closeContestModal();
+            location.reload();
+        } else {
+            throw new Error(data.message || 'Unknown error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error: ' + error.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+    });
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('contest-modal');
+    const deleteModal = document.getElementById('delete-confirmation-modal');
+    if (event.target == modal) {
+        closeContestModal();
+    }
+    if (event.target == deleteModal) {
+        closeDeleteModal();
+    }
+}
+
+// Search and filter
+document.getElementById('contest-search')?.addEventListener('keyup', function() {
+    filterContests();
+});
+
+document.getElementById('status-filter')?.addEventListener('change', filterContests);
+document.getElementById('difficulty-filter')?.addEventListener('change', filterContests);
+
+function filterContests() {
+    const searchTerm = document.getElementById('contest-search').value.toLowerCase();
+    const statusFilter = document.getElementById('status-filter').value;
+    const difficultyFilter = document.getElementById('difficulty-filter').value;
+    
+    const rows = document.querySelectorAll('.contest-row');
+    rows.forEach(row => {
+        const title = row.dataset.title.toLowerCase();
+        const status = row.dataset.status;
+        const difficulty = row.dataset.difficulty;
+        
+        const matchesSearch = title.includes(searchTerm);
+        const matchesStatus = !statusFilter || status === statusFilter;
+        const matchesDifficulty = !difficultyFilter || difficulty === difficultyFilter;
+        
+        row.style.display = matchesSearch && matchesStatus && matchesDifficulty ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

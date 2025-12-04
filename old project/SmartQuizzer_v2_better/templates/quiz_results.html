@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }} - Results{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <div class="page-header">
+        <h1>📊 Quiz Results</h1>
+        <h2>{{ quiz.title }}</h2>
+    </div>
+
+    {% for detail in attempt_details %}
+    <div class="attempt-card">
+        <div class="attempt-header">
+            <div class="attempt-info">
+                <h3>Attempt #{{ loop.revindex }}</h3>
+                <p class="attempt-date">Submitted: {{ detail.attempt.submitted_at.strftime('%b %d, %Y at %H:%M') }}</p>
+                <p class="attempt-time">Time taken: {{ detail.attempt.time_taken_seconds // 60 }} minutes {{ detail.attempt.time_taken_seconds % 60 }} seconds</p>
+            </div>
+            <div class="score-card {{ 'excellent' if detail.percentage >= 80 else 'good' if detail.percentage >= 60 else 'needs-improvement' }}">
+                <div class="score-value">{{ detail.attempt.score }} / {{ detail.attempt.total_points }}</div>
+                <div class="score-percentage">{{ detail.percentage }}%</div>
+            </div>
+        </div>
+
+        <div class="questions-review">
+            {% for q_data in detail.questions_data %}
+            <div class="review-card {{ 'correct' if q_data.is_correct else 'incorrect' }}">
+                <div class="review-header">
+                    <span class="question-num">Question {{ loop.index }}</span>
+                    <span class="result-icon">
+                        {% if q_data.is_correct %}
+                            ✅
+                        {% else %}
+                            ❌
+                        {% endif %}
+                    </span>
+                    <span class="points-earned">{{ q_data.points_earned }}/{{ q_data.question.points }} pts</span>
+                </div>
+
+                <div class="question-content">
+                    <p class="question-text">{{ q_data.question.question_text }}</p>
+                    
+                    <div class="answer-comparison">
+                        <div class="answer-box your-answer {{ 'correct' if q_data.is_correct else 'incorrect' }}">
+                            <strong>Your Answer:</strong>
+                            <p>{{ q_data.user_answer_display }}</p>
+                        </div>
+                        
+                        {% if not q_data.is_correct %}
+                        <div class="answer-box correct-answer">
+                            <strong>Correct Answer:</strong>
+                            <p>{{ q_data.correct_answer_display }}</p>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if q_data.question.explanation %}
+                    <div class="explanation-box">
+                        <strong>💡 Explanation:</strong>
+                        <p>{{ q_data.question.explanation }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="action-buttons">
+        <a href="/scheduled-quizzes" class="btn btn-primary">← Back to Quizzes</a>
+        <a href="/leaderboard" class="btn btn-secondary">🏆 View Leaderboard</a>
+    </div>
+</div>
+
+<style>
+.results-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.page-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.page-header h1 {
+    font-size: 36px;
+    margin: 0 0 10px 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.page-header h2 {
+    font-size: 24px;
+    margin: 0;
+    color: #4b5563;
+}
+
+.attempt-card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 30px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.attempt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 20px;
+    border-bottom: 2px solid #e5e7eb;
+    margin-bottom: 24px;
+}
+
+.attempt-info h3 {
+    margin: 0 0 8px 0;
+    font-size: 22px;
+    color: #1f2937;
+}
+
+.attempt-date, .attempt-time {
+    margin: 4px 0;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.score-card {
+    text-align: center;
+    padding: 20px 30px;
+    border-radius: 12px;
+    min-width: 150px;
+}
+
+.score-card.excellent {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+}
+
+.score-card.good {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: white;
+}
+
+.score-card.needs-improvement {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    color: white;
+}
+
+.score-value {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.score-percentage {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.questions-review {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.review-card {
+    background: #f9fafb;
+    border-radius: 10px;
+    padding: 20px;
+    border-left: 4px solid #e5e7eb;
+}
+
+.review-card.correct {
+    border-left-color: #10b981;
+    background: #f0fdf4;
+}
+
+.review-card.incorrect {
+    border-left-color: #ef4444;
+    background: #fef2f2;
+}
+
+.review-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.question-num {
+    font-weight: 600;
+    color: #667eea;
+    font-size: 16px;
+}
+
+.result-icon {
+    font-size: 20px;
+}
+
+.points-earned {
+    margin-left: auto;
+    background: white;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #6b7280;
+}
+
+.question-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.question-text {
+    font-size: 16px;
+    line-height: 1.6;
+    color: #1f2937;
+    margin: 0;
+}
+
+.answer-comparison {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+}
+
+.answer-box {
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 2px solid;
+}
+
+.answer-box.your-answer.correct {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+
+.answer-box.your-answer.incorrect {
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+.answer-box.correct-answer {
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+
+.answer-box strong {
+    display: block;
+    margin-bottom: 8px;
+    color: #374151;
+    font-size: 14px;
+}
+
+.answer-box p {
+    margin: 0;
+    color: #1f2937;
+    font-size: 15px;
+}
+
+.explanation-box {
+    background: #eff6ff;
+    border: 2px solid #bfdbfe;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+
+.explanation-box strong {
+    display: block;
+    margin-bottom: 8px;
+    color: #1e40af;
+    font-size: 14px;
+}
+
+.explanation-box p {
+    margin: 0;
+    color: #1f2937;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 30px;
+}
+
+.btn {
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    display: inline-block;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+@media (max-width: 768px) {
+    .attempt-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+    
+    .score-card {
+        width: 100%;
+    }
+    
+    .answer-comparison {
+        grid-template-columns: 1fr;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+}
+</style>
+{% endblock %}
+

@@ -1,0 +1,523 @@
+{% extends "base.html" %}
+
+{% block title %}{{ contest.title }} - Material Preview{% endblock %}
+
+{% block content %}
+<div class="material-preview-container">
+    <!-- Header Section -->
+    <div class="preview-header">
+        <div class="header-content">
+            <h1>{{ contest.title }}</h1>
+            {% if contest.description %}
+            <p class="contest-description">{{ contest.description }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Material Information Card -->
+    <div class="material-info-section">
+        <div class="section-card">
+            <div class="section-header">
+                <h2>📚 Study Material</h2>
+                <span class="material-title-badge">{{ material.title }}</span>
+            </div>
+            
+            <div class="material-stats">
+                <div class="stat-item">
+                    <span class="stat-icon">📄</span>
+                    <span class="stat-label">Content Length:</span>
+                    <span class="stat-value">{{ (material.content|length / 1000)|round(1) }} KB</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-icon">📅</span>
+                    <span class="stat-label">Created On:</span>
+                    <span class="stat-value">{{ material.created_at.strftime('%b %d, %Y') }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-icon">👤</span>
+                    <span class="stat-label">Created By:</span>
+                    <span class="stat-value">{{ material.user.username if material.user else 'Admin' }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contest Information -->
+    <div class="contest-info-section">
+        <div class="section-card">
+            <div class="section-header">
+                <h2>🎯 Contest Details</h2>
+            </div>
+            
+            <div class="contest-details-grid">
+                <div class="detail-item">
+                    <span class="detail-icon">❓</span>
+                    <div class="detail-content">
+                        <span class="detail-label">Total Questions:</span>
+                        <span class="detail-value">{{ contest.total_questions }}</span>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-icon">⏱️</span>
+                    <div class="detail-content">
+                        <span class="detail-label">Duration:</span>
+                        <span class="detail-value">{{ contest.duration_minutes }} minutes</span>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-icon">⚡</span>
+                    <div class="detail-content">
+                        <span class="detail-label">Difficulty:</span>
+                        <span class="detail-value">{{ contest.difficulty|title }}</span>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-icon">🏆</span>
+                    <div class="detail-content">
+                        <span class="detail-label">Contest Ends:</span>
+                        <span class="detail-value">{{ contest.end_time.strftime('%b %d, %Y %H:%M') }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Material Preview Section -->
+    <div class="material-content-section">
+        <div class="section-card">
+            <div class="section-header">
+                <h2>📖 Material Preview</h2>
+                <div class="view-options">
+                    <button class="view-btn active" onclick="toggleView('preview')">👁️ Preview</button>
+                    <button class="view-btn" onclick="toggleView('full')">📄 Full Content</button>
+                </div>
+            </div>
+            
+            <!-- Preview View (Truncated) -->
+            <div id="preview-view" class="material-view active">
+                <div class="material-preview-text">
+                    {{ material.content[:1500] }}
+                    {% if material.content|length > 1500 %}
+                    <div class="preview-indicator">
+                        ... [Content truncated. Click "Full Content" to view complete material]
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Full View (Complete) -->
+            <div id="full-view" class="material-view" style="display: none;">
+                <div class="material-full-text">
+                    {{ material.content }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tips and Preparation -->
+    <div class="tips-section">
+        <div class="section-card">
+            <div class="section-header">
+                <h2>💡 Before You Start</h2>
+            </div>
+            
+            <div class="tips-grid">
+                <div class="tip-card">
+                    <div class="tip-icon">✅</div>
+                    <div class="tip-content">
+                        <h4>Read Carefully</h4>
+                        <p>Take time to understand the material. It will help you answer questions faster.</p>
+                    </div>
+                </div>
+                <div class="tip-card">
+                    <div class="tip-icon">⏱️</div>
+                    <div class="tip-content">
+                        <h4>Manage Time</h4>
+                        <p>You have {{ contest.duration_minutes }} minutes. Plan your time based on the number of questions.</p>
+                    </div>
+                </div>
+                <div class="tip-card">
+                    <div class="tip-icon">🎯</div>
+                    <div class="tip-content">
+                        <h4>Answer All Questions</h4>
+                        <p>Try to answer all questions. No question means no points for that question.</p>
+                    </div>
+                </div>
+                <div class="tip-card">
+                    <div class="tip-icon">📊</div>
+                    <div class="tip-content">
+                        <h4>Check Results</h4>
+                        <p>After completion, you'll see detailed results with feedback for each question.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="action-section">
+        <div class="button-group">
+            <a href="{{ url_for('contests_list') }}" class="btn btn-secondary btn-lg">
+                ← Back to Contests
+            </a>
+            <a href="{{ url_for('start_contest', contest_id=contest.id) }}" class="btn btn-primary btn-lg">
+                🚀 Start Contest Now
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.material-preview-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 30px 20px;
+}
+
+.preview-header {
+    text-align: center;
+    margin-bottom: 40px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 40px 20px;
+    border-radius: 12px;
+}
+
+.preview-header h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.contest-description {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin: 0;
+}
+
+.section-card {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 25px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.section-header h2 {
+    font-size: 1.5rem;
+    margin: 0;
+    color: #1f2937;
+}
+
+.material-title-badge {
+    background: #3b82f6;
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.view-options {
+    display: flex;
+    gap: 8px;
+}
+
+.view-btn {
+    padding: 8px 16px;
+    border: 2px solid #d1d5db;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.view-btn:hover {
+    border-color: #3b82f6;
+    color: #3b82f6;
+}
+
+.view-btn.active {
+    background: #3b82f6;
+    color: white;
+    border-color: #3b82f6;
+}
+
+.material-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.stat-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: #f3f4f6;
+    border-radius: 8px;
+}
+
+.stat-icon {
+    font-size: 1.4rem;
+}
+
+.stat-label {
+    color: #6b7280;
+    font-weight: 500;
+}
+
+.stat-value {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.contest-details-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px;
+}
+
+.detail-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 15px;
+    background: #f9fafb;
+    border-radius: 8px;
+}
+
+.detail-icon {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.detail-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.detail-label {
+    color: #6b7280;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.detail-value {
+    color: #1f2937;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.material-content-section {
+    margin: 30px 0;
+}
+
+.material-view {
+    display: none;
+    animation: fadeIn 0.3s ease-in;
+}
+
+.material-view.active {
+    display: block;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.material-preview-text,
+.material-full-text {
+    line-height: 1.8;
+    color: #374151;
+    font-size: 1rem;
+    max-height: 500px;
+    overflow-y: auto;
+    padding: 20px;
+    background: #f9fafb;
+    border-radius: 8px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.material-full-text {
+    max-height: none;
+}
+
+.preview-indicator {
+    text-align: center;
+    color: #6b7280;
+    font-style: italic;
+    padding: 20px;
+    background: #f0fdf4;
+    border-left: 4px solid #10b981;
+    margin-top: 15px;
+    border-radius: 6px;
+}
+
+.tips-section {
+    margin: 30px 0;
+}
+
+.tips-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+.tip-card {
+    display: flex;
+    gap: 15px;
+    padding: 15px;
+    background: #f0f9ff;
+    border-radius: 8px;
+    border-left: 4px solid #3b82f6;
+}
+
+.tip-icon {
+    font-size: 1.8rem;
+    flex-shrink: 0;
+}
+
+.tip-content h4 {
+    margin: 0 0 8px 0;
+    color: #1f2937;
+    font-size: 1rem;
+}
+
+.tip-content p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.action-section {
+    display: flex;
+    justify-content: center;
+    margin-top: 40px;
+    padding: 30px 0;
+}
+
+.button-group {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.btn {
+    padding: 12px 30px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+    transition: all 0.3s;
+    font-size: 1rem;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(102, 126, 234, 0.4);
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+.btn-lg {
+    padding: 14px 35px;
+    font-size: 1.1rem;
+}
+
+@media (max-width: 768px) {
+    .material-preview-container {
+        padding: 15px;
+    }
+    
+    .preview-header {
+        padding: 25px 15px;
+    }
+    
+    .preview-header h1 {
+        font-size: 1.8rem;
+    }
+    
+    .section-card {
+        padding: 15px;
+    }
+    
+    .section-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .material-stats,
+    .contest-details-grid,
+    .tips-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .button-group {
+        flex-direction: column;
+        width: 100%;
+    }
+    
+    .btn {
+        width: 100%;
+    }
+    
+    .material-preview-text,
+    .material-full-text {
+        max-height: 300px;
+    }
+}
+</style>
+
+<script>
+function toggleView(viewType) {
+    // Hide all views
+    document.getElementById('preview-view').classList.remove('active');
+    document.getElementById('full-view').classList.remove('active');
+    
+    // Remove active class from all buttons
+    document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    // Show selected view
+    document.getElementById(viewType + '-view').classList.add('active');
+    
+    // Add active class to clicked button
+    event.target.classList.add('active');
+}
+</script>
+{% endblock %}

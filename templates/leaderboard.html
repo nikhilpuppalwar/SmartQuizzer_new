@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard - AI SmartQuizzer{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<div class="leaderboard-container">
+  <div class="leaderboard-header">
+    <div>
+      <h1 class="leaderboard-title">🏆 Leaderboard</h1>
+      <p class="leaderboard-subtitle">Compete with others and see how you rank! Rankings are based on accuracy, total correct answers, and recent activity.</p>
+    </div>
+    <div id="my-rank-box"></div>
+  </div>
+
+  <div class="leaderboard-controls">
+    <div class="search-container">
+      <i class="fas fa-search search-icon"></i>
+      <input type="text" id="search-input" class="search-bar form-control" placeholder="Search by username...">
+    </div>
+    <div class="scope-btn-group">
+      <button id="btn-refresh" class="btn btn-sm">
+        <i class="fas fa-sync-alt"></i> Refresh
+      </button>
+      <button id="btn-top10" class="btn btn-sm">
+        <i class="fas fa-trophy"></i> Top 10
+      </button>
+    </div>
+  </div>
+
+  <div class="leaderboard-table">
+    <table>
+      <thead class="table-header">
+        <tr>
+          <th>Rank</th>
+          <th>User</th>
+          <th>Accuracy</th>
+          <th>Correct</th>
+          <th>Total</th>
+          <th>Quizzes</th>
+          <th>Last Active</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboard-body">
+        {% for r in rows %}
+        <tr class="leaderboard-row" data-rank="{{ r.rank }}">
+          <td class="rank-cell">
+            {% if r.rank == 1 %}
+              <span class="medal gold">🥇</span>
+            {% elif r.rank == 2 %}
+              <span class="medal silver">🥈</span>
+            {% elif r.rank == 3 %}
+              <span class="medal bronze">🥉</span>
+            {% else %}
+              <span class="rank-number">#{{ r.rank }}</span>
+            {% endif %}
+          </td>
+          <td class="user-cell">
+            <span class="avatar-circle">{{ r.username[0].upper() if r.username else '?' }}</span>
+            <strong>{{ r.username }}</strong>
+          </td>
+          <td>
+            <span class="badge accuracy-badge" data-accuracy="{{ r.accuracy }}">
+              {{ r.accuracy }}%
+            </span>
+          </td>
+          <td class="stat-value">{{ r.total_correct }}</td>
+          <td class="stat-value">{{ r.total_questions }}</td>
+          <td class="stat-value">{{ r.total_quizzes }}</td>
+          <td class="last-active">{{ r.last_active }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination-container">
+    <div id="pagination" class="leaderboard-pagination"></div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='leaderboard.js') }}"></script>
+{% endblock %}

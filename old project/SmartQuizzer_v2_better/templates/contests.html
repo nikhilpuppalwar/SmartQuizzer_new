@@ -1,0 +1,434 @@
+{% extends "base.html" %}
+
+{% block title %}Contests{% endblock %}
+
+{% block content %}
+<div class="contests-container">
+    <div class="page-header">
+        <h1>🏆 Contests</h1>
+        <p class="subtitle">Compete with others in timed contests and climb the leaderboard!</p>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="filter-tabs">
+        <button class="filter-tab active" onclick="showTab('upcoming')">🔒 Upcoming</button>
+        <button class="filter-tab" onclick="showTab('ongoing')">⏳ Ongoing</button>
+        <button class="filter-tab" onclick="showTab('past')">📜 Past</button>
+    </div>
+
+    <!-- Upcoming Contests -->
+    <div id="upcoming-tab" class="tab-content active">
+        <h2 class="section-title">Upcoming Contests</h2>
+        {% if upcoming %}
+        <div class="contests-grid">
+            {% for contest in upcoming %}
+            <div class="contest-card">
+                <div class="contest-status-badge upcoming">🔒 UPCOMING</div>
+                <div class="contest-header">
+                    <h3 class="contest-title">{{ contest.title }}</h3>
+                    {% if contest.description %}
+                    <p class="contest-description">{{ contest.description }}</p>
+                    {% endif %}
+                </div>
+                <div class="contest-info">
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">📚</span>
+                            <span class="info-label">Material:</span>
+                            <span class="info-value">{{ contest.material.title }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">❓</span>
+                            <span class="info-label">Questions:</span>
+                            <span class="info-value">{{ contest.total_questions }}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-icon">⏱️</span>
+                            <span class="info-label">Duration:</span>
+                            <span class="info-value">{{ contest.duration_minutes }} min</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-icon">⚡</span>
+                            <span class="info-label">Difficulty:</span>
+                            <span class="info-value">{{ contest.difficulty|title }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">🟢</span>
+                            <span class="info-label">Starts:</span>
+                            <span class="info-value">{{ contest.start_time.strftime('%b %d, %Y at %H:%M') }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">🔴</span>
+                            <span class="info-label">Ends:</span>
+                            <span class="info-value">{{ contest.end_time.strftime('%b %d, %Y at %H:%M') }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="contest-actions">
+                    <button class="btn btn-secondary" disabled>Starts Soon</button>
+                    <a href="{{ url_for('contest_leaderboard', contest_id=contest.id) }}" class="btn btn-secondary" style="margin-top: 8px;">🏆 View Leaderboard</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No upcoming contests at the moment. Check back later!</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Ongoing Contests -->
+    <div id="ongoing-tab" class="tab-content">
+        <h2 class="section-title">Ongoing Contests</h2>
+        {% if ongoing %}
+        <div class="contests-grid">
+            {% for contest in ongoing %}
+            <div class="contest-card">
+                <div class="contest-status-badge active">⏳ ACTIVE</div>
+                <div class="contest-header">
+                    <h3 class="contest-title">{{ contest.title }}</h3>
+                    {% if contest.description %}
+                    <p class="contest-description">{{ contest.description }}</p>
+                    {% endif %}
+                </div>
+                <div class="contest-info">
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">📚</span>
+                            <span class="info-label">Material:</span>
+                            <span class="info-value">{{ contest.material.title }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">❓</span>
+                            <span class="info-label">Questions:</span>
+                            <span class="info-value">{{ contest.total_questions }}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-icon">⏱️</span>
+                            <span class="info-label">Duration:</span>
+                            <span class="info-value">{{ contest.duration_minutes }} min</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-icon">⚡</span>
+                            <span class="info-label">Difficulty:</span>
+                            <span class="info-value">{{ contest.difficulty|title }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">🔴</span>
+                            <span class="info-label">Ends:</span>
+                            <span class="info-value">{{ contest.end_time.strftime('%b %d, %Y at %H:%M') }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="contest-actions">
+                    {% if contest.has_attempted %}
+                    <a href="{{ url_for('contest_results', contest_id=contest.id) }}" class="btn btn-primary">View Results</a>
+                    {% else %}
+                    <a href="{{ url_for('contest_material_preview', contest_id=contest.id) }}" class="btn btn-primary">Start Contest</a>
+                    {% endif %}
+                    <a href="{{ url_for('contest_leaderboard', contest_id=contest.id) }}" class="btn btn-secondary" style="margin-top: 8px;">🏆 View Leaderboard</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No ongoing contests at the moment.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Past Contests -->
+    <div id="past-tab" class="tab-content">
+        <h2 class="section-title">Past Contests</h2>
+        {% if past %}
+        <div class="contests-grid">
+            {% for contest in past %}
+            <div class="contest-card">
+                <div class="contest-status-badge expired">⛔ ENDED</div>
+                <div class="contest-header">
+                    <h3 class="contest-title">{{ contest.title }}</h3>
+                    {% if contest.description %}
+                    <p class="contest-description">{{ contest.description }}</p>
+                    {% endif %}
+                </div>
+                <div class="contest-info">
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">📚</span>
+                            <span class="info-label">Material:</span>
+                            <span class="info-value">{{ contest.material.title }}</span>
+                        </div>
+                    </div>
+                    <div class="info-row">
+                        <div class="info-item">
+                            <span class="info-icon">❓</span>
+                            <span class="info-label">Questions:</span>
+                            <span class="info-value">{{ contest.total_questions }}</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-icon">⚡</span>
+                            <span class="info-label">Difficulty:</span>
+                            <span class="info-value">{{ contest.difficulty|title }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="contest-actions">
+                    {% if contest.has_attempted %}
+                    <a href="{{ url_for('contest_results', contest_id=contest.id) }}" class="btn btn-secondary">View Results</a>
+                    {% else %}
+                    <button class="btn btn-secondary" disabled>Contest Ended</button>
+                    {% endif %}
+                    <a href="{{ url_for('contest_leaderboard', contest_id=contest.id) }}" class="btn btn-secondary" style="margin-top: 8px;">🏆 View Leaderboard</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No past contests yet.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.contests-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.page-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.page-header h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: #666;
+    font-size: 1.1rem;
+}
+
+.filter-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 30px;
+    justify-content: center;
+}
+
+.filter-tab {
+    padding: 12px 24px;
+    border: 2px solid #ddd;
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+.filter-tab.active {
+    background: #3b82f6;
+    color: white;
+    border-color: #3b82f6;
+}
+
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+.section-title {
+    font-size: 1.8rem;
+    margin-bottom: 20px;
+    color: #333;
+}
+
+.contests-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.contest-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    position: relative;
+    transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.contest-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.contest-status-badge {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.contest-status-badge.upcoming {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.contest-status-badge.active {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.contest-status-badge.expired {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.contest-header {
+    margin-bottom: 15px;
+    padding-right: 100px;
+}
+
+.contest-title {
+    font-size: 1.4rem;
+    margin-bottom: 8px;
+    color: #1f2937;
+}
+
+.contest-description {
+    color: #6b7280;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.contest-info {
+    margin-bottom: 15px;
+}
+
+.info-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+}
+
+.info-icon {
+    font-size: 1.1rem;
+}
+
+.info-label {
+    color: #6b7280;
+    font-weight: 500;
+}
+
+.info-value {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.contest-actions {
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+    transition: all 0.3s;
+}
+
+.btn-primary {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #2563eb;
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+    cursor: not-allowed;
+}
+
+.btn-secondary:not(:disabled) {
+    background: #4b5563;
+    cursor: pointer;
+}
+
+.btn-secondary:not(:disabled):hover {
+    background: #374151;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #6b7280;
+    font-size: 1.1rem;
+}
+</style>
+
+<script>
+function showTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    
+    // Remove active class from all buttons
+    document.querySelectorAll('.filter-tab').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    // Show selected tab
+    document.getElementById(tabName + '-tab').classList.add('active');
+    
+    // Add active class to clicked button
+    event.target.classList.add('active');
+}
+</script>
+{% endblock %}
+

@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }} - Attempts{% endblock %}
+
+{% block content %}
+<div class="attempts-container">
+    <div class="page-header">
+        <div class="breadcrumb">
+            <a href="/admin">Admin</a>
+            <span>›</span>
+            <a href="/admin/quiz-analytics">Analytics</a>
+            <span>›</span>
+            <span>{{ quiz.title }}</span>
+        </div>
+        <h1>📊 Quiz Attempts</h1>
+        <h2>{{ quiz.title }}</h2>
+    </div>
+
+    <div class="quiz-info-section">
+        <div class="info-card">
+            <span class="info-label">Total Questions</span>
+            <span class="info-value">{{ quiz.questions|length }}</span>
+        </div>
+        <div class="info-card">
+            <span class="info-label">Duration</span>
+            <span class="info-value">{{ quiz.duration_minutes }} min</span>
+        </div>
+        <div class="info-card">
+            <span class="info-label">Max Attempts</span>
+            <span class="info-value">{{ quiz.max_attempts }}</span>
+        </div>
+        <div class="info-card">
+            <span class="info-label">Total Attempts</span>
+            <span class="info-value">{{ attempt_data|length }}</span>
+        </div>
+    </div>
+
+    {% if attempt_data %}
+    <div class="attempts-table-container">
+        <div class="table-header">
+            <h3>👥 Student Attempts</h3>
+            <button class="btn-export" onclick="exportToCSV()">📊 Export CSV</button>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="attempts-table" id="attempts-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Email</th>
+                        <th>Score</th>
+                        <th>Percentage</th>
+                        <th>Accuracy</th>
+                        <th>Time Taken</th>
+                        <th>Submitted</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for data in attempt_data %}
+                    <tr>
+                        <td>
+                            <div class="student-cell">
+                                <strong>{{ data.user.username }}</strong>
+                                <span class="user-id">ID: {{ data.user.id }}</span>
+                            </div>
+                        </td>
+                        <td>{{ data.user.email }}</td>
+                        <td class="text-center">
+                            <strong>{{ data.attempt.score }} / {{ data.attempt.total_points }}</strong>
+                        </td>
+                        <td class="text-center">
+                            <span class="percentage-badge {{ 'excellent' if data.percentage >= 80 else 'good' if data.percentage >= 60 else 'needs-improvement' }}">
+                                {{ data.percentage }}%
+                            </span>
+                        </td>
+                        <td class="text-center">
+                            <div class="accuracy-display">
+                                <div class="accuracy-bar">
+                                    <div class="accuracy-fill" style="width: {{ data.accuracy }}%"></div>
+                                </div>
+                                <span class="accuracy-text">{{ data.correct_answers }}/{{ data.total_questions }} ({{ data.accuracy }}%)</span>
+                            </div>
+                        </td>
+                        <td class="text-center">
+                            {{ data.attempt.time_taken_seconds // 60 }} min {{ data.attempt.time_taken_seconds % 60 }} sec
+                        </td>
+                        <td>
+                            {{ data.attempt.submitted_at.strftime('%b %d, %Y') }}
+                            <br>
+                            <small>{{ data.attempt.submitted_at.strftime('%H:%M:%S') }}</small>
+                        </td>
+                        <td>
+                            <a href="/admin/attempt/{{ data.attempt.id }}/details" class="btn-view">
+                                👁️ View Details
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📝</div>
+        <h3>No Attempts Yet</h3>
+        <p>No students have attempted this quiz yet.</p>
+    </div>
+    {% endif %}
+
+    <div class="action-section">
+        <a href="/admin/quiz-analytics" class="btn btn-secondary">← Back to Analytics</a>
+    </div>
+</div>
+
+<style>
+.attempts-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.page-header {
+    margin-bottom: 30px;
+}
+
+.breadcrumb {
+    font-size: 14px;
+    margin-bottom: 16px;
+    color: #6b7280;
+}
+
+.breadcrumb a {
+    color: #667eea;
+    text-decoration: none;
+}
+
+.breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+.breadcrumb span {
+    margin: 0 8px;
+}
+
+.page-header h1 {
+    font-size: 42px;
+    margin: 0 0 10px 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.page-header h2 {
+    font-size: 24px;
+    margin: 0;
+    color: #4b5563;
+}
+
+.quiz-info-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 30px;
+}
+
+.info-card {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.info-label {
+    font-size: 14px;
+    color: #6b7280;
+    font-weight: 500;
+}
+
+.info-value {
+    font-size: 28px;
+    font-weight: 700;
+    color: #667eea;
+}
+
+.attempts-table-container {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    margin-bottom: 24px;
+}
+
+.table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.table-header h3 {
+    margin: 0;
+    font-size: 22px;
+    color: #1f2937;
+}
+
+.btn-export {
+    padding: 10px 20px;
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.btn-export:hover {
+    background: #5568d3;
+    transform: translateY(-2px);
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.attempts-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.attempts-table thead {
+    background: #f9fafb;
+}
+
+.attempts-table th {
+    padding: 14px 16px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 14px;
+    color: #374151;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.attempts-table td {
+    padding: 16px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+}
+
+.attempts-table tbody tr:hover {
+    background: #f9fafb;
+}
+
+.student-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.student-cell strong {
+    color: #1f2937;
+}
+
+.user-id {
+    font-size: 12px;
+    color: #9ca3af;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.percentage-badge {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.percentage-badge.excellent {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.percentage-badge.good {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.percentage-badge.needs-improvement {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.accuracy-display {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+}
+
+.accuracy-bar {
+    width: 100px;
+    height: 8px;
+    background: #e5e7eb;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.accuracy-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    transition: width 0.3s ease;
+}
+
+.accuracy-text {
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.btn-view {
+    padding: 8px 14px;
+    background: #667eea;
+    color: white;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    display: inline-block;
+}
+
+.btn-view:hover {
+    background: #5568d3;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin-bottom: 24px;
+}
+
+.empty-icon {
+    font-size: 80px;
+    margin-bottom: 20px;
+}
+
+.empty-state h3 {
+    font-size: 28px;
+    margin: 0 0 12px 0;
+    color: #1f2937;
+}
+
+.empty-state p {
+    color: #64748b;
+    font-size: 16px;
+}
+
+.action-section {
+    text-align: center;
+}
+
+.btn {
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    display: inline-block;
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+
+@media (max-width: 768px) {
+    .page-header h1 {
+        font-size: 32px;
+    }
+    
+    .quiz-info-section {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .attempts-table {
+        font-size: 13px;
+    }
+    
+    .attempts-table th,
+    .attempts-table td {
+        padding: 10px;
+    }
+}
+</style>
+
+<script>
+function exportToCSV() {
+    const table = document.getElementById('attempts-table');
+    const rows = table.querySelectorAll('tr');
+    let csv = [];
+    
+    // Headers
+    const headers = [];
+    rows[0].querySelectorAll('th').forEach(th => {
+        if (th.textContent.trim() !== 'Actions') {
+            headers.push(th.textContent.trim());
+        }
+    });
+    csv.push(headers.join(','));
+    
+    // Data rows
+    for (let i = 1; i < rows.length; i++) {
+        const row = [];
+        const cells = rows[i].querySelectorAll('td');
+        
+        // Skip the last column (Actions)
+        for (let j = 0; j < cells.length - 1; j++) {
+            let text = cells[j].textContent.trim().replace(/\n/g, ' ').replace(/,/g, ';');
+            row.push(text);
+        }
+        csv.push(row.join(','));
+    }
+    
+    // Download
+    const csvContent = csv.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'quiz_attempts_{{ quiz.id }}_{{ quiz.title|replace(" ", "_") }}.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+</script>
+{% endblock %}
+

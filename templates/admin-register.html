@@ -1,0 +1,541 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Registration - AI SmartQuizzer{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<style>
+    .req-item {
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 2px 0;
+    }
+    .req-item i {
+        font-size: 18px;
+        width: 18px;
+    }
+    .text-wrong {
+        color: var(--danger-color); /* Red */
+    }
+    .text-correct {
+        color: var(--success-color); /* Green */
+    }
+    #strength-bar {
+        height: 6px;
+        width: 100%;
+        background: var(--border-color);
+        border-radius: 4px;
+        margin-top: 0.4rem;
+        margin-bottom: 0.4rem;
+    }
+    #strength-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 4px;
+        transition: width 0.3s;
+    }
+    .input-group {
+        display: flex;
+        align-items: stretch;
+    }
+    .input-group .form-control {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+    .input-group-text {
+        display: flex;
+        align-items: center;
+        padding: 0.7rem 0.9rem;
+        background-color: var(--light-color);
+        border: 1px solid var(--border-color);
+        border-left: none;
+        border-top-right-radius: var(--border-radius);
+        border-bottom-right-radius: var(--border-radius);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+        color: var(--text-color);
+    }
+    .input-group-text:hover {
+        background-color: var(--border-color);
+    }
+    .input-group-text i {
+        color: var(--text-color);
+    }
+    .req-item {
+        color: var(--text-color);
+    }
+    #strength-text {
+        color: var(--text-color);
+    }
+    .form-text {
+        color: var(--text-color);
+        opacity: 0.8;
+    }
+    .password-match {
+        margin-top: 0.5rem;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+    .password-match.match {
+        color: var(--success-color);
+    }
+    .password-match.no-match {
+        color: var(--danger-color);
+    }
+    .field-error {
+        color: var(--danger-color);
+        font-size: 0.85rem;
+        margin-top: 0.25rem;
+        display: none;
+    }
+    .field-error.show {
+        display: block;
+    }
+    #alert-box {
+        margin-top: 1rem;
+        margin-bottom: 1rem;
+        display: none !important;
+        padding: 1rem;
+        border-radius: var(--border-radius);
+        font-weight: 500;
+        font-size: 0.95rem;
+    }
+    #alert-box.show,
+    #alert-box.alert-danger.show,
+    #alert-box.alert-success.show {
+        display: block !important;
+        visibility: visible !important;
+    }
+    #alert-box ul {
+        margin: 0;
+        padding-left: 1.5rem;
+        list-style-type: none;
+    }
+    #alert-box li {
+        margin: 0.25rem 0;
+        line-height: 1.5;
+    }
+    #alert-box.alert-danger {
+        background-color: var(--danger-light);
+        color: #842029;
+        border: 1px solid #f5c2c7;
+    }
+    #alert-box.alert-success {
+        background-color: var(--success-light);
+        color: #0f5132;
+        border: 1px solid #badbcc;
+    }
+</style>
+
+<div class="card card-auth">
+    <h1>Create Admin Account</h1>
+    <div id="alert-box"></div>
+
+    <form id="admin-register-form" class="mt-2">
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" class="form-control" required>
+            <div id="username-error" class="field-error"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" required>
+            <div id="email-error" class="field-error"></div>
+        </div>
+
+        <!-- PASSWORD FIELD -->
+        <div class="form-group">
+            <label for="password">Password</label>
+
+            <div class="input-group">
+                <input type="password" id="password" class="form-control" required>
+                <span class="input-group-text" onclick="togglePassword('password', 'eye1')">
+                    <i id="eye1" class="fa fa-eye"></i>
+                </span>
+            </div>
+
+            <!-- Strength Meter -->
+            <div id="strength-bar">
+                <div id="strength-fill"></div>
+            </div>
+            <small id="strength-text" class="text-muted">Strength: </small>
+
+            <!-- Requirements -->
+            <div class="mt-2">
+                <div class="req-item"><i id="req-length" class="fa fa-times text-wrong"></i> Minimum 8 characters</div>
+                <div class="req-item"><i id="req-upper" class="fa fa-times text-wrong"></i> One uppercase letter</div>
+                <div class="req-item"><i id="req-lower" class="fa fa-times text-wrong"></i> One lowercase letter</div>
+                <div class="req-item"><i id="req-number" class="fa fa-times text-wrong"></i> One number</div>
+                <div class="req-item"><i id="req-special" class="fa fa-times text-wrong"></i> One special character</div>
+            </div>
+        </div>
+
+        <!-- CONFIRM PASSWORD -->
+        <div class="form-group">
+            <label for="confirm-password">Confirm Password</label>
+            <div class="input-group">
+                <input type="password" id="confirm-password" class="form-control" required>
+                <span class="input-group-text" onclick="togglePassword('confirm-password', 'eye2')">
+                    <i id="eye2" class="fa fa-eye"></i>
+                </span>
+            </div>
+            <div id="password-match" class="password-match"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="admin-code">Admin Access Code</label>
+            <input type="text" id="admin-code" class="form-control" required placeholder="Enter admin access code">
+            <small class="form-text">Default code: admin2025</small>
+        </div>
+
+        <!-- BUTTON DISABLED UNTIL VALID -->
+        <button type="submit" id="submit-btn" class="btn btn-primary btn-block" disabled>
+            Create Admin Account
+        </button>
+    </form>
+
+    <div class="auth-links">
+        <a href="{{ url_for('admin_login') }}">Already have admin access? Sign In</a>
+        <a href="{{ url_for('register') }}">Back to Regular Registration</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Show/hide password
+function togglePassword(inputId, iconId) {
+    const field = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+
+    if (field.type === "password") {
+        field.type = "text";
+        icon.className = "fa fa-eye-slash";
+    } else {
+        field.type = "password";
+        icon.className = "fa fa-eye";
+    }
+}
+
+// Calculate password strength (0–5)
+function calculateStrength(password) {
+    let score = 0;
+
+    if (password.length >= 8) score++;
+    if (/[A-Z]/.test(password)) score++;
+    if (/[a-z]/.test(password)) score++;
+    if (/[0-9]/.test(password)) score++;
+    if (/[!@#$%^&*(),.?":{}|<>]/.test(password)) score++;
+
+    return score;
+}
+
+// Username validation
+function validateUsername(username) {
+    if (!username) {
+        return { valid: false, error: "Username is required" };
+    }
+    
+    username = username.trim();
+    
+    if (username.length < 3 || username.length > 30) {
+        return { valid: false, error: "Username must be between 3 and 30 characters" };
+    }
+    
+    if (username.startsWith('.') || username.startsWith('_')) {
+        return { valid: false, error: "Username cannot start with . or _" };
+    }
+    
+    if (username.endsWith('.') || username.endsWith('_')) {
+        return { valid: false, error: "Username cannot end with . or _" };
+    }
+    
+    if (username.includes('..') || username.includes('__')) {
+        return { valid: false, error: "Username cannot contain two consecutive dots (..) or underscores (__)" };
+    }
+    
+    if (!/^[a-zA-Z0-9._-]+$/.test(username)) {
+        return { valid: false, error: "Username can only contain letters, numbers, underscore (_), dot (.), and hyphen (-)" };
+    }
+    
+    if (username.includes(' ')) {
+        return { valid: false, error: "Username cannot contain spaces" };
+    }
+    
+    return { valid: true, error: "" };
+}
+
+// Email validation
+function validateEmail(email) {
+    if (!email) {
+        return { valid: false, error: "Email is required" };
+    }
+    
+    email = email.trim().toLowerCase();
+    
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email)) {
+        return { valid: false, error: "Invalid email format" };
+    }
+    
+    if (email.includes(' ')) {
+        return { valid: false, error: "Email cannot contain spaces" };
+    }
+    
+    return { valid: true, error: "" };
+}
+
+// Update UI (checkmarks + meter + button state)
+function updatePasswordChecks() {
+    const password = document.getElementById("password").value;
+    const confirm = document.getElementById("confirm-password").value;
+    const adminCode = document.getElementById("admin-code").value;
+
+    const rules = {
+        length: password.length >= 8,
+        upper: /[A-Z]/.test(password),
+        lower: /[a-z]/.test(password),
+        number: /[0-9]/.test(password),
+        special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    };
+
+    // Update checkmarks (✔️ or ❌)
+    document.getElementById("req-length").className = rules.length 
+        ? "fa fa-check text-correct" 
+        : "fa fa-times text-wrong";
+
+    document.getElementById("req-upper").className = rules.upper 
+        ? "fa fa-check text-correct" 
+        : "fa fa-times text-wrong";
+
+    document.getElementById("req-lower").className = rules.lower
+        ? "fa fa-check text-correct"
+        : "fa fa-times text-wrong";
+
+    document.getElementById("req-number").className = rules.number
+        ? "fa fa-check text-correct"
+        : "fa fa-times text-wrong";
+
+    document.getElementById("req-special").className = rules.special
+        ? "fa fa-check text-correct"
+        : "fa fa-times text-wrong";
+
+    // Strength Meter
+    const score = calculateStrength(password);
+    const fill = document.getElementById("strength-fill");
+    const text = document.getElementById("strength-text");
+
+    const percent = (score / 5) * 100;
+    fill.style.width = percent + "%";
+
+    if (score <= 2) {
+        fill.style.background = "red";
+        text.textContent = "Strength: Weak";
+        text.style.color = "red";
+    } else if (score === 3 || score === 4) {
+        fill.style.background = "orange";
+        text.textContent = "Strength: Medium";
+        text.style.color = "orange";
+    } else if (score === 5) {
+        fill.style.background = "green";
+        text.textContent = "Strength: Strong";
+        text.style.color = "green";
+    }
+
+    // Password match indicator
+    const matchDiv = document.getElementById("password-match");
+    if (confirm.length > 0) {
+        if (password === confirm) {
+            matchDiv.textContent = "✓ Passwords match";
+            matchDiv.className = "password-match match";
+        } else {
+            matchDiv.textContent = "✗ Passwords do not match";
+            matchDiv.className = "password-match no-match";
+        }
+    } else {
+        matchDiv.textContent = "";
+        matchDiv.className = "password-match";
+    }
+
+    // Enable button only when all rules satisfied, passwords match, and admin code provided
+    const allValid = Object.values(rules).every(v => v === true);
+    document.getElementById("submit-btn").disabled = !(allValid && password === confirm && password.length > 0 && adminCode.trim() !== '');
+}
+
+// Username validation on input
+document.getElementById("username").addEventListener("input", function() {
+    const username = this.value.trim();
+    const errorDiv = document.getElementById("username-error");
+    const validation = validateUsername(username);
+    
+    if (username.length > 0 && !validation.valid) {
+        errorDiv.textContent = validation.error;
+        errorDiv.classList.add("show");
+    } else {
+        errorDiv.textContent = "";
+        errorDiv.classList.remove("show");
+    }
+});
+
+// Email validation on input
+document.getElementById("email").addEventListener("input", function() {
+    const email = this.value.trim();
+    const errorDiv = document.getElementById("email-error");
+    const validation = validateEmail(email);
+    
+    if (email.length > 0 && !validation.valid) {
+        errorDiv.textContent = validation.error;
+        errorDiv.classList.add("show");
+    } else {
+        errorDiv.textContent = "";
+        errorDiv.classList.remove("show");
+    }
+});
+
+document.getElementById("password").addEventListener("input", updatePasswordChecks);
+document.getElementById("confirm-password").addEventListener("input", updatePasswordChecks);
+document.getElementById("admin-code").addEventListener("input", updatePasswordChecks);
+
+// Submit Handler
+document.getElementById('admin-register-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const username = document.getElementById('username').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const confirmPassword = document.getElementById('confirm-password').value;
+    const adminCode = document.getElementById('admin-code').value.trim();
+    const alertBox = document.getElementById('alert-box');
+    // Clear previous messages
+    alertBox.innerHTML = '';
+    alertBox.className = '';
+    
+    const errors = [];
+
+    // Collect all validation errors
+    // Username validation
+    if (!username) {
+        errors.push('Username is required.');
+    } else {
+        const usernameValidation = validateUsername(username);
+        if (!usernameValidation.valid) {
+            // Keep the original message format for username length
+            if (usernameValidation.error.includes('between 3 and 30 characters')) {
+                errors.push('Username must be between 3 and 30 characters.');
+            } else {
+                errors.push(usernameValidation.error);
+            }
+        }
+    }
+
+    // Email validation
+    if (!email) {
+        errors.push('Email is required.');
+    } else {
+        const emailValidation = validateEmail(email);
+        if (!emailValidation.valid) {
+            errors.push('Enter a valid email address.');
+        }
+    }
+
+    // Password validation
+    if (!password) {
+        errors.push('Password is required.');
+    } else {
+        // Check all password requirements and show all missing ones
+        if (password.length < 8) {
+            errors.push('Password must have at least 8 characters.');
+        }
+        if (!/[A-Z]/.test(password)) {
+            errors.push('Password must include one uppercase letter.');
+        }
+        if (!/[a-z]/.test(password)) {
+            errors.push('Password must include one lowercase letter.');
+        }
+        if (!/[0-9]/.test(password)) {
+            errors.push('Password must include one number.');
+        }
+        if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+            errors.push('Password must include one special character.');
+        }
+    }
+
+    // Confirm password validation
+    if (!confirmPassword) {
+        errors.push('Confirm password is required.');
+    } else if (password && password !== confirmPassword) {
+        errors.push('Passwords do not match.');
+    }
+
+    // Admin code validation
+    if (!adminCode) {
+        errors.push('Admin access code is required.');
+    }
+
+    // Display all errors if any exist
+    if (errors.length > 0) {
+        alertBox.innerHTML = '<ul>' + errors.map(error => '<li>' + error + '</li>').join('') + '</ul>';
+        alertBox.className = 'alert-danger show';
+        alertBox.style.display = 'block';
+        alertBox.style.visibility = 'visible';
+        // Scroll to alert box
+        setTimeout(() => {
+            alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100);
+        return;
+    }
+    
+    // Clear any previous errors
+    alertBox.className = '';
+    alertBox.innerHTML = '';
+
+    try {
+        const response = await fetch("{{ url_for('admin_register') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                username: username, 
+                email: email, 
+                password: password, 
+                admin_code: adminCode 
+            })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            alertBox.innerHTML = 'Account created successfully! Redirecting...';
+            alertBox.className = 'alert-success show';
+            alertBox.style.display = 'block';
+            alertBox.style.visibility = 'visible';
+            setTimeout(() => {
+                alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 100);
+            setTimeout(() => {
+                window.location.href = "{{ url_for('admin_login') }}";
+            }, 2000);
+        } else {
+            // Show server-side error
+            alertBox.innerHTML = '<ul><li>' + (data.message || 'Admin registration failed') + '</li></ul>';
+            alertBox.className = 'alert-danger show';
+            alertBox.style.display = 'block';
+            alertBox.style.visibility = 'visible';
+            setTimeout(() => {
+                alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 100);
+        }
+    } catch (error) {
+        alertBox.innerHTML = 'An error occurred. Please try again.';
+        alertBox.className = 'alert-danger show';
+        alertBox.style.display = 'block';
+        alertBox.style.visibility = 'visible';
+        setTimeout(() => {
+            alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 100);
+    }
+});
+</script>
+{% endblock %}

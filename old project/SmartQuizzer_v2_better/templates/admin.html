@@ -1,0 +1,3304 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <h1>👑 Admin Dashboard</h1>
+    <p class="admin-subtitle">Manage content, review feedback, and monitor system performance</p>
+</div>
+
+<!-- Statistics Overview -->
+<div class="admin-stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon">👥</div>
+        <div class="stat-content">
+            <div class="stat-label">Total Users</div>
+            <div class="stat-value">{{ user_count }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-content">
+            <div class="stat-label">Quizzes Generated</div>
+            <div class="stat-value">{{ quiz_count }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">💬</div>
+        <div class="stat-content">
+            <div class="stat-label">Pending Feedback</div>
+            <div class="stat-value">{{ feedback_items|length }}</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">🚩</div>
+        <div class="stat-content">
+            <div class="stat-label">Flagged Questions</div>
+            <div class="stat-value">{{ flagged_count }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Admin Navigation Tabs -->
+<div class="admin-tabs">
+    <button class="tab-btn active" onclick="showTab('feedback')">📝 Question Feedback</button>
+    <button class="tab-btn" onclick="showTab('quizzes')">🏆 Contest Admin</button>
+    <button class="tab-btn" onclick="showTab('content')">📚 Content Management</button>
+    <button class="tab-btn" onclick="showTab('users')">👥 User Management</button>
+    <button class="tab-btn" onclick="showTab('leaderboard')">🏆 Leaderboard</button>
+</div>
+
+<!-- Feedback Tab -->
+<div id="feedback-tab" class="tab-content active">
+    <div class="card">
+        <div class="card-header">
+            <div class="header-content">
+            <h2>🚩 Question Feedback</h2>
+                <div class="feedback-stats">
+                    <span class="stat-badge flagged-count" id="flagged-count">{{ flagged_count }} Flagged Questions</span>
+                </div>
+            </div>
+        </div>
+        
+        
+        <div class="admin-feedback-container">
+        {% if feedback_items %}
+            <div class="table-responsive">
+                <table class="feedback-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">User</th>
+                            <th style="width: 40px;">Flag</th>
+                            <th style="width: 320px;">Flagged Question</th>
+                            <th style="width: 280px;">Feedback Comment</th>
+                            <th style="width: 130px;">Topic</th>
+                            <th style="width: 150px;">Date & Time</th>
+                            <th style="width: 220px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in feedback_items %}
+                        <tr class="feedback-row" data-id="{{ item.id }}">
+                            <td class="text-center">
+                                <div class="user-badge">
+                                    <span class="user-icon">👤</span>
+                                    <span class="user-id">
+                                        {% if item.user %}
+                                            {{ item.user.username }}
+                                        {% else %}
+                                            #{{ item.user_id }}
+                                        {% endif %}
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <span class="flag-icon" title="Flagged for review">🚩</span>
+                            </td>
+                            <td>
+                                <div class="question-preview">
+                                    {{ item.question_text[:150] }}{% if item.question_text|length > 150 %}...{% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="feedback-preview" title="{{ item.feedback_text }}">
+                                    {{ item.feedback_text[:160] }}{% if item.feedback_text|length > 160 %}...{% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="topic-badge">
+                                    {% if item.answer_id %}
+                                        {{ get_topic_for_feedback(item.answer_id) or 'General' }}
+                                    {% else %}
+                                        General
+                                    {% endif %}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="datetime-cell">
+                                    <div class="date-line">📅 {{ item.created_at.strftime('%Y-%m-%d') }}</div>
+                                    <div class="time-line">🕐 {{ item.created_at.strftime('%H:%M:%S') }}</div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="action-buttons">
+                                    <button class="btn btn-sm btn-info" data-id="{{ item.id }}" onclick="viewDetails(this.dataset.id)" title="View full feedback">
+                                        👁️ View
+                                    </button>
+                                    {% if item.answer_id %}
+                                        {% if item.answer and item.answer.extra_credit %}
+                                        <button class="btn btn-sm btn-warning" disabled title="Extra marks already assigned">
+                                            ✅ Marks Given
+                                        </button>
+                                        {% else %}
+                                        <button class="btn btn-sm btn-warning give-marks-btn" data-answer-id="{{ item.answer_id }}" title="Award extra marks to this attempt">
+                                            ⭐ Give Marks
+                                        </button>
+                                        {% endif %}
+                                    {% else %}
+                                    <button class="btn btn-sm btn-warning" disabled title="Extra marks unavailable - attempt link missing">
+                                        ⭐ Give Marks
+                                    </button>
+                                    {% endif %}
+                                    <button class="btn btn-sm btn-success" data-id="{{ item.id }}" onclick="resolveFeedback(this.dataset.id)" title="Mark as resolved">
+                                        ✅ Resolve
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">🎉</div>
+                <h3>No Flagged Questions</h3>
+                <p>Great job! All flagged questions have been resolved.</p>
+                <p style="margin-top: 12px; color: #64748b; font-size: 14px;">
+                    Note: Questions are flagged when students report issues or concerns about them during quizzes.
+                </p>
+            </div>
+        {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Contest Admin Tab -->
+<div id="quizzes-tab" class="tab-content">
+    <div class="card">
+        <div class="card-header">
+            <h2>🏆 Contest Management</h2>
+            <div class="card-actions">
+                <button class="btn btn-primary" onclick="showCreateContestModal()">➕ Create New Contest</button>
+                <button class="btn btn-secondary" onclick="refreshContests()">🔄 Refresh</button>
+            </div>
+        </div>
+        
+        <div style="padding: 0 24px 24px 24px;">
+            <div class="contests-table-container" id="contests-table-container">
+                {% if contests %}
+                <div class="table-responsive">
+                    <table class="contests-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Title</th>
+                                <th>Material</th>
+                                <th>Start Time</th>
+                                <th>End Time</th>
+                                <th>Duration</th>
+                                <th>Questions</th>
+                                <th>Difficulty</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for contest in contests %}
+                            <tr data-contest-id="{{ contest.id }}">
+                                <td>{{ contest.id }}</td>
+                                <td><strong>{{ contest.title }}</strong></td>
+                                <td>{{ contest.material.title if contest.material else 'N/A' }}</td>
+                                <td>{{ contest.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ contest.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ contest.duration_minutes }} min</td>
+                                <td>{{ contest.total_questions }}</td>
+                                <td><span class="difficulty-badge {{ contest.difficulty }}">{{ contest.difficulty|title }}</span></td>
+                                <td>
+                                    {% if now < contest.start_time %}
+                                        <span class="status-badge upcoming">Upcoming</span>
+                                    {% elif contest.start_time <= now <= contest.end_time %}
+                                        <span class="status-badge active">Active</span>
+                                    {% else %}
+                                        <span class="status-badge ended">Ended</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="action-buttons">
+                                        <button class="btn btn-sm btn-info" onclick="editContest({{ contest.id }})" title="Edit Contest">✏️ Edit</button>
+                                        <a href="{{ url_for('contest_results', contest_id=contest.id) }}" class="btn btn-sm btn-secondary" title="View Results">📊 Results</a>
+                                        <button class="btn btn-sm btn-danger" onclick="deleteContest({{ contest.id }}, {{ contest.title|tojson }})" title="Delete Contest">🗑️ Delete</button>
+            </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+        </div>
+                {% else %}
+                <div class="empty-state">
+                    <p>No contests created yet. Click "Create New Contest" to get started.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Content Management Tab -->
+<div id="content-tab" class="tab-content">
+    <div class="card">
+        <div class="card-header">
+            <h2>📚 Content Management</h2>
+            <div class="card-actions">
+                <button class="btn btn-primary" onclick="uploadContent()">📤 Upload Content</button>
+                <button class="btn btn-secondary" onclick="manageMaterials()">📋 Manage Materials</button>
+            </div>
+        </div>
+        
+        <div class="content-stats">
+            <div class="content-stat">
+                <h4>📄 Total Materials</h4>
+                <span class="stat-number">{{ material_count }}</span>
+            </div>
+            <div class="content-stat">
+                <h4>📊 Total Questions</h4>
+                <span class="stat-number">{{ question_count }}</span>
+            </div>
+        </div>
+        
+        <div class="recent-materials">
+            <h3>📋 Recent Materials</h3>
+            <div class="materials-list">
+                {% for material in recent_materials %}
+                <div class="material-item">
+                    <div class="material-info">
+                        <h4>{{ material.title }}</h4>
+                        <p>{{ material.content[:100] }}...</p>
+                        <small>Type: {{ material.material_type }} | Uploaded: {{ material.created_at.strftime('%Y-%m-%d') }}</small>
+                    </div>
+                    <div class="material-actions">
+                        <button class="btn btn-sm btn-info" data-id="{{ material.id }}" onclick="viewMaterial(this.dataset.id)">👁️ View</button>
+                        <button class="btn btn-sm btn-warning" data-id="{{ material.id }}" onclick="editMaterial(this.dataset.id)">✏️ Edit</button>
+                        <button class="btn btn-sm btn-danger" data-id="{{ material.id }}" onclick="deleteMaterial(this.dataset.id)">🗑️ Delete</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Management Tab -->
+<div id="users-tab" class="tab-content">
+    <div class="card">
+        <div class="card-header">
+            <h2>👥 User Management</h2>
+            <div class="card-actions">
+                <button class="btn btn-primary" onclick="exportUsers()">📊 Export Users</button>
+                <button class="btn btn-secondary" onclick="viewUserStats()">📈 User Stats</button>
+            </div>
+        </div>
+        
+        <div class="user-stats">
+            <div class="user-stat">
+                <h4>👤 Active Users</h4>
+                <span class="stat-number">{{ active_users }}</span>
+            </div>
+            <div class="user-stat">
+                <h4>📊 Total Quizzes</h4>
+                <span class="stat-number">{{ total_quizzes }}</span>
+            </div>
+            <div class="user-stat">
+                <h4>⭐ Average Score</h4>
+                <span class="stat-number">{{ avg_score }}%</span>
+            </div>
+        </div>
+        
+        <div class="recent-users">
+            <h3>👥 Recent Users</h3>
+            <div class="users-list">
+                {% for user in recent_users %}
+                <div class="user-item">
+                    <div class="user-info">
+                        <h4>{{ user.username }}</h4>
+                        <p>{{ user.email }}</p>
+                        <small>Joined: {{ user.created_at.strftime('%Y-%m-%d') }}</small>
+                    </div>
+                    <div class="user-actions">
+                        <button class="btn btn-sm btn-info" data-id="{{ user.id }}" onclick="viewUser(this.dataset.id)">👁️ View</button>
+                        <button class="btn btn-sm btn-warning" data-id="{{ user.id }}" onclick="editUser(this.dataset.id)">✏️ Edit</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaderboard Tab -->
+<div id="leaderboard-tab" class="tab-content">
+    <div class="card">
+        <div class="card-header">
+            <h2>🏆 Leaderboard Management</h2>
+            <div class="card-actions">
+                <button class="btn btn-primary" onclick="refreshLeaderboard()">🔄 Refresh</button>
+                <button class="btn btn-secondary" onclick="exportLeaderboard()">📊 Export CSV</button>
+                <button class="btn btn-danger" onclick="resetLeaderboard()">⚠️ Reset All Scores</button>
+            </div>
+        </div>
+        
+        <!-- Search -->
+        <div class="search-section" style="padding: 16px 24px; border-bottom: 1px solid #e5e7eb;">
+            <input type="text" id="leaderboard-search" placeholder="🔍 Search by username..." 
+                   style="width: 100%; padding: 10px 16px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;"
+                   onkeyup="searchLeaderboard()">
+        </div>
+        
+        <!-- Leaderboard Table -->
+        <div class="leaderboard-container" id="admin-leaderboard-container">
+            <div class="loading-state" style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 48px; margin-bottom: 16px;">⏳</div>
+                <p style="color: #64748b;">Loading leaderboard...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Feedback Details Modal -->
+<div id="feedback-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>📝 Question Feedback & Mark Assignment</h3>
+            <span class="close" onclick="closeModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="feedback-details">
+            <!-- Dynamic content will be loaded here -->
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-success" onclick="resolveFromModal()">✅ Resolve</button>
+            <button class="btn btn-secondary" onclick="closeModal()">❌ Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Material View Modal -->
+<div id="material-view-modal" class="modal">
+    <div class="modal-content large-modal">
+        <div class="modal-header">
+            <h3>📄 View Material</h3>
+            <span class="close" onclick="closeMaterialModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="material-view-content">
+            <!-- Dynamic content will be loaded here -->
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeMaterialModal()">❌ Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Material Edit Modal -->
+<div id="material-edit-modal" class="modal">
+    <div class="modal-content large-modal edit-modal">
+        <div class="modal-header">
+            <div class="header-content">
+                <h3>✏️ Edit Material</h3>
+                <div class="material-status">
+                    <span class="status-badge" id="edit-status-badge">Ready</span>
+                </div>
+            </div>
+            <span class="close" onclick="closeMaterialEditModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="material-edit-form" class="edit-form">
+                <!-- Material Info Section -->
+                <div class="form-section">
+                    <div class="section-header">
+                        <h4>📄 Material Information</h4>
+                        <div class="section-indicator"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-material-title">
+                                <span class="label-icon">📝</span>
+                                Material Title
+                                <span class="required-indicator">*</span>
+                            </label>
+                            <input type="text" id="edit-material-title" name="title" required 
+                                   placeholder="Enter a descriptive title for your material"
+                                   maxlength="200">
+                            <div class="input-footer">
+                                <span class="char-count" id="title-char-count">0/200</span>
+                                <span class="input-hint">Keep it concise and descriptive</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-material-type">
+                                <span class="label-icon">🏷️</span>
+                                Material Type
+                                <span class="required-indicator">*</span>
+                            </label>
+                            <select id="edit-material-type" name="material_type" required>
+                                <option value="text">📄 Text Document</option>
+                                <option value="pdf">📋 PDF Document</option>
+                                <option value="url">🔗 Web URL</option>
+                            </select>
+                            <div class="input-footer">
+                                <span class="input-hint">Select the type of content this material represents</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Section -->
+                <div class="form-section">
+                    <div class="section-header">
+                        <h4>📝 Content</h4>
+                        <div class="section-indicator"></div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="edit-material-content">
+                                <span class="label-icon">📖</span>
+                                Material Content
+                                <span class="required-indicator">*</span>
+                            </label>
+                            <div class="textarea-container">
+                                <textarea id="edit-material-content" name="content" required 
+                                          placeholder="Enter the main content of your material..."
+                                          rows="12"></textarea>
+                                <div class="textarea-tools">
+                                    <button type="button" class="tool-btn" onclick="formatText('bold')" title="Bold">
+                                        <strong>B</strong>
+                                    </button>
+                                    <button type="button" class="tool-btn" onclick="formatText('italic')" title="Italic">
+                                        <em>I</em>
+                                    </button>
+                                    <button type="button" class="tool-btn" onclick="insertLineBreak()" title="Line Break">
+                                        ↵
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="input-footer">
+                                <span class="char-count" id="content-char-count">0 characters</span>
+                                <span class="input-hint">Use formatting tools above for better presentation</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Section -->
+                <div class="form-section">
+                    <div class="section-header">
+                        <h4>👁️ Preview</h4>
+                        <div class="section-indicator"></div>
+                    </div>
+                    <div class="preview-container">
+                        <div class="preview-content" id="content-preview">
+                            <p class="preview-placeholder">Content preview will appear here...</p>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <div class="footer-left">
+                <button type="button" class="btn btn-outline" onclick="previewMaterial()">
+                    👁️ Preview
+                </button>
+                <button type="button" class="btn btn-outline" onclick="resetForm()">
+                    🔄 Reset
+                </button>
+            </div>
+            <div class="footer-right">
+                <button class="btn btn-secondary" onclick="closeMaterialEditModal()">
+                    ❌ Cancel
+                </button>
+                <button class="btn btn-primary" onclick="saveMaterialEdit()" id="save-btn">
+                    💾 Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Material Delete Confirmation Modal -->
+<div id="material-delete-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🗑️ Delete Material</h3>
+            <span class="close" onclick="closeMaterialDeleteModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete this material?</p>
+            <div id="material-delete-info">
+                <!-- Material info will be loaded here -->
+            </div>
+            <p class="warning-text">⚠️ This action cannot be undone!</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-danger" onclick="confirmMaterialDelete()">🗑️ Delete</button>
+            <button class="btn btn-secondary" onclick="closeMaterialDeleteModal()">❌ Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- User View Modal -->
+<div id="user-view-modal" class="modal">
+    <div class="modal-content large-modal">
+        <div class="modal-header">
+            <div class="header-content">
+                <h3>👤 User Details</h3>
+                <div class="user-status">
+                    <span class="status-badge" id="user-status-badge">Active</span>
+                </div>
+            </div>
+            <span class="close" onclick="closeUserModal()">&times;</span>
+        </div>
+        <div class="modal-body" id="user-view-content">
+            <!-- Dynamic content will be loaded here -->
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeUserModal()">❌ Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- User Edit Modal -->
+<div id="user-edit-modal" class="modal">
+    <div class="modal-content large-modal edit-modal">
+        <div class="modal-header modern-header">
+            <div class="header-content">
+                <div class="header-title-section">
+                    <div class="header-icon-wrapper">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3>Edit User</h3>
+                        <p class="header-subtitle">Update user information and permissions</p>
+                    </div>
+                </div>
+                <div class="user-status">
+                    <span class="status-badge modern-badge" id="user-edit-status-badge">
+                        <span class="status-dot"></span>
+                        Ready
+                    </span>
+                </div>
+            </div>
+            <button class="close modern-close" onclick="closeUserEditModal()" aria-label="Close">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </button>
+        </div>
+        <div class="modal-body modern-body">
+            <form id="user-edit-form" class="edit-form modern-form">
+                <!-- User Information Section -->
+                <div class="form-section modern-section">
+                    <div class="section-header modern-section-header">
+                        <div class="section-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                    </div>
+                        <h4>User Information</h4>
+                    </div>
+                    <div class="form-grid modern-grid">
+                        <div class="form-group modern-form-group">
+                            <label for="edit-user-username" class="modern-label">
+                                <span class="label-icon-modern">👤</span>
+                                Username
+                                <span class="required-indicator">*</span>
+                            </label>
+                            <div class="input-wrapper-modern">
+                            <input type="text" id="edit-user-username" name="username" required 
+                                       placeholder="Enter username" maxlength="80" class="modern-input">
+                                <div class="input-underline"></div>
+                            </div>
+                            <div class="input-footer modern-footer">
+                                <span class="char-count modern-char-count" id="username-char-count">0/80</span>
+                                <span class="input-hint modern-hint">Unique identifier for the user</span>
+                        </div>
+                    </div>
+                    
+                        <div class="form-group modern-form-group">
+                            <label for="edit-user-email" class="modern-label">
+                                <span class="label-icon-modern">📧</span>
+                                Email Address
+                                <span class="required-indicator">*</span>
+                            </label>
+                            <div class="input-wrapper-modern">
+                            <input type="email" id="edit-user-email" name="email" required 
+                                       placeholder="Enter email address" maxlength="120" class="modern-input">
+                                <div class="input-underline"></div>
+                            </div>
+                            <div class="input-footer modern-footer">
+                                <span class="char-count modern-char-count" id="email-char-count">0/120</span>
+                                <span class="input-hint modern-hint">User's email for login and notifications</span>
+                        </div>
+                    </div>
+                    
+                        <div class="form-group modern-form-group">
+                            <label for="edit-user-admin" class="modern-label">
+                                <span class="label-icon-modern">👑</span>
+                                Admin Privileges
+                            </label>
+                            <div class="select-wrapper-modern">
+                                <select id="edit-user-admin" name="is_admin" class="modern-select">
+                                <option value="false">👤 Regular User</option>
+                                <option value="true">👑 Administrator</option>
+                            </select>
+                                <div class="select-arrow">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="input-footer modern-footer">
+                                <span class="input-hint modern-hint">Grant or revoke admin privileges</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Statistics Section -->
+                <div class="form-section modern-section">
+                    <div class="section-header modern-section-header">
+                        <div class="section-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <line x1="18" y1="20" x2="18" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <line x1="12" y1="20" x2="12" y2="4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                <line x1="6" y1="20" x2="6" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                    </div>
+                        <h4>User Statistics</h4>
+                    </div>
+                    <div class="user-stats-preview modern-stats" id="user-stats-preview">
+                        <div class="stats-loading-placeholder">
+                            <div class="loading-spinner"></div>
+                            <p>Loading statistics...</p>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer modern-footer">
+            <div class="footer-left">
+                <button type="button" class="btn btn-icon" onclick="refreshUserStats()" title="Refresh Statistics">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.48L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Refresh Stats
+                </button>
+            </div>
+            <div class="footer-right">
+                <button class="btn btn-secondary-modern" onclick="closeUserEditModal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Cancel
+                </button>
+                <button class="btn btn-primary-modern" onclick="saveUserEdit()" id="save-user-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="17 21 17 13 7 13 7 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="7 3 7 8 15 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Stats Modal -->
+<div id="user-stats-modal" class="modal">
+    <div class="modal-content large-modal">
+        <div class="modal-header">
+            <h3>📈 User Statistics</h3>
+            <span class="close" onclick="closeUserStatsModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div class="stats-container" id="user-stats-content">
+                <!-- Statistics will be loaded here -->
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-primary" onclick="exportUserStats()">📊 Export Stats</button>
+            <button class="btn btn-secondary" onclick="closeUserStatsModal()">❌ Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Create/Edit Contest Modal -->
+<div id="create-contest-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="contest-modal-title">Create New Contest</h3>
+            <span class="close" onclick="closeCreateContestModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <form id="create-contest-form">
+                <input type="hidden" id="contest-id" name="contest_id" value="">
+                <div class="form-group">
+                    <label for="contest-title">Title *</label>
+                    <input type="text" id="contest-title" name="title" required placeholder="e.g., Python Fundamentals Contest">
+                </div>
+                
+                <div class="form-group">
+                    <label for="contest-description">Description</label>
+                    <textarea id="contest-description" name="description" rows="3" placeholder="Contest description..."></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="contest-material">Learning Material *</label>
+                    <select id="contest-material" name="material_id" required>
+                        <option value="">Select a material...</option>
+                        {% for material in materials %}
+                        <option value="{{ material.id }}">{{ material.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="contest-start-time">🟢 Start Date & Time *</label>
+                        <input type="datetime-local" id="contest-start-time" name="start_time" required>
+                        <small style="color: #6b7280; font-size: 0.875rem; display: block; margin-top: 4px;">When the contest begins</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contest-end-time">🔴 End Date & Time *</label>
+                        <input type="datetime-local" id="contest-end-time" name="end_time" required>
+                        <small style="color: #6b7280; font-size: 0.875rem; display: block; margin-top: 4px;">When the contest closes</small>
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="contest-duration">Duration (minutes) *</label>
+                        <input type="number" id="contest-duration" name="duration_minutes" min="5" value="60" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contest-questions">Number of Questions *</label>
+                        <input type="number" id="contest-questions" name="total_questions" min="5" max="30" value="10" required>
+                        <small style="color: #6b7280; font-size: 0.875rem; display: block; margin-top: 4px;" id="contest-questions-note">Note: Changing questions will regenerate all questions</small>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="contest-difficulty">Difficulty *</label>
+                    <select id="contest-difficulty" name="difficulty" required>
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeCreateContestModal()">Cancel</button>
+            <button class="btn btn-primary" id="contest-submit-btn" onclick="saveContest()">Create Contest</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Contest Confirmation Modal -->
+<div id="delete-contest-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>🗑️ Delete Contest</h3>
+            <span class="close" onclick="closeDeleteContestModal()">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p>Are you sure you want to delete this contest?</p>
+            <div id="delete-contest-info" style="padding: 15px; background: #f9fafb; border-radius: 8px; margin: 15px 0;">
+                <p><strong>Contest:</strong> <span id="delete-contest-title"></span></p>
+                <p><strong>ID:</strong> <span id="delete-contest-id"></span></p>
+            </div>
+            <p class="warning-text" style="color: #dc2626; font-weight: 600;">⚠️ This action cannot be undone! All contest data, questions, and results will be permanently deleted.</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeDeleteContestModal()">❌ Cancel</button>
+            <button class="btn btn-danger" id="confirm-delete-contest-btn" onclick="confirmDeleteContest()">🗑️ Delete Contest</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+<style>
+/* Contest Management Styles */
+.contests-table-container {
+    padding: 0;
+}
+
+.management-section {
+    border-top: 2px solid #e5e7eb;
+    padding-top: 30px;
+    margin-top: 30px;
+}
+
+.management-section:first-of-type {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 0;
+}
+
+.card > .card-header + .management-section:first-of-type {
+    margin-top: 20px;
+}
+
+.section-title {
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+    color: #1f2937;
+    font-weight: 600;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.contests-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+.contests-table th {
+    background: #f9fafb;
+    padding: 12px;
+    text-align: left;
+    font-weight: 600;
+    color: #374151;
+    border-bottom: 2px solid #e5e7eb;
+    font-size: 0.875rem;
+}
+
+.contests-table td {
+    padding: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 0.875rem;
+}
+
+.contests-table tr:hover {
+    background: #f9fafb;
+}
+
+.difficulty-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-block;
+}
+
+.difficulty-badge.easy {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.difficulty-badge.medium {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.difficulty-badge.hard {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.status-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-block;
+}
+
+.status-badge.upcoming {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.status-badge.active {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.status-badge.ended {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.btn-link {
+    color: #3b82f6;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.btn-link:hover {
+    text-decoration: underline;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.action-buttons .btn {
+    padding: 6px 12px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+}
+
+.btn-sm {
+    padding: 6px 12px;
+    font-size: 0.875rem;
+}
+
+.btn-info {
+    background: #3b82f6;
+    color: white;
+    border: none;
+}
+
+.btn-info:hover {
+    background: #2563eb;
+}
+
+.btn-danger {
+    background: #dc2626;
+    color: white;
+    border: none;
+}
+
+.btn-danger:hover {
+    background: #b91c1c;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #6b7280;
+    font-size: 1.1rem;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+@media (max-width: 768px) {
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+    
+    .contests-table {
+        font-size: 0.75rem;
+    }
+    
+    .contests-table th,
+    .contests-table td {
+        padding: 8px;
+    }
+}
+</style>
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Tab Management
+function showTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    
+    // Remove active class from all buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    // Show selected tab
+    document.getElementById(tabName + '-tab').classList.add('active');
+    
+    // Add active class to clicked button
+    event.target.classList.add('active');
+}
+
+// Feedback Management
+function resolveFeedback(feedbackId) {
+    if (confirm('Are you sure you want to resolve this feedback?')) {
+        fetch(`/admin/resolve-feedback/${feedbackId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error resolving feedback: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while resolving feedback.');
+        });
+    }
+}
+
+
+function viewDetails(feedbackId) {
+    // Load feedback details into modal
+    fetch(`/admin/feedback-details/${feedbackId}`)
+        .then(response => response.json())
+        .then(data => {
+            let marksSection = '';
+            if (data.answer_id) {
+                marksSection = `
+                    <div style="background:#fef3c7;border:2px solid #f59e0b;border-radius:8px;padding:16px;margin-top:20px;">
+                        <h4 style="margin:0 0 12px 0;color:#92400e;">📊 Mark Assignment</h4>
+                        <p style="margin:0 0 12px 0;color:#78350f;">Review the student's answer and assign extra marks if appropriate.</p>
+                        <button class='btn btn-primary give-marks-btn' data-answer-id='${data.answer_id}' style="width:100%;padding:12px;">
+                            ✨ Assign Extra Marks
+                        </button>
+                    </div>
+                `;
+            }
+            document.getElementById('feedback-details').innerHTML = `
+                <div class="feedback-detail" data-feedback-id="${feedbackId}">
+                    <!-- What Student Said Section - HIGHLIGHTED -->
+                    <div style="margin-bottom:20px;background:#fff4e6;border:2px solid #fb923c;border-radius:8px;padding:16px;">
+                        <h4 style="margin:0 0 12px 0;color:#9a3412;font-size:16px;">
+                            🗣️ What the Student Said About This Question
+                        </h4>
+                        <div style="background:#ffffff;padding:14px;border-radius:6px;border:1px solid #fdba74;">
+                            <p style="margin:0;line-height:1.6;color:#1f2937;">${data.feedback_text}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Question Details -->
+                    <div style="margin-bottom:16px;">
+                        <h4 style="margin:0 0 8px 0;color:#374151;">📝 The Question:</h4>
+                        <p style="background:#f8fafc;padding:12px;border-radius:6px;border:1px solid #e5e7eb;line-height:1.6;">${data.question_text}</p>
+                    </div>
+                    
+                    ${data.user_answer ? `
+                        <div style="margin-bottom:16px;">
+                            <h4 style="margin:0 0 8px 0;color:#374151;">📝 Student's Answer:</h4>
+                            <pre style="background:#f8fafc;padding:12px;border-radius:6px;border:1px solid #e5e7eb;white-space:pre-wrap;line-height:1.6;font-family:inherit;">${data.user_answer}</pre>
+                        </div>
+                    ` : ''}
+                    
+                    ${data.explanation ? `
+                        <div style="margin-bottom:16px;">
+                            <h4 style="margin:0 0 8px 0;color:#374151;">💡 Correct Answer/Explanation:</h4>
+                            <pre style="background:#f0fdf4;padding:12px;border-radius:6px;border:1px solid #bbf7d0;white-space:pre-wrap;line-height:1.6;font-family:inherit;">${data.explanation}</pre>
+                        </div>
+                    ` : ''}
+                    
+                    <div style="margin-bottom:16px;">
+                        <h4 style="margin:0 0 8px 0;color:#374151;">ℹ️ Additional Information:</h4>
+                        <div style="background:#f8fafc;padding:12px;border-radius:6px;border:1px solid #e5e7eb;">
+                            <p style="margin:4px 0;"><strong>User ID:</strong> ${data.user_id}</p>
+                            <p style="margin:4px 0;"><strong>Submitted:</strong> ${data.created_at}</p>
+                            ${data.topic ? `<p style="margin:4px 0;"><strong>Quiz Topic:</strong> ${data.topic}</p>` : ''}
+                        </div>
+                    </div>
+                    
+                    ${marksSection}
+                </div>
+                <div id="extra-flash" style="margin-top:12px;"></div>
+            `;
+            document.getElementById('feedback-modal').style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error loading feedback details.');
+        });
+}
+
+function assignExtraCredit(answerId, element = null) {
+    // Validate answerId
+    const answerIdNum = parseInt(answerId);
+    if (!answerId || answerId === 'undefined' || answerId === 'null' || isNaN(answerIdNum) || answerIdNum <= 0) {
+        alert('Error: Invalid answer ID. Cannot assign extra marks.');
+        console.error('assignExtraCredit called with invalid answerId:', answerId, 'Parsed:', answerIdNum);
+        if (element) {
+            element.disabled = false;
+            element.innerHTML = '⭐ Give Marks';
+        }
+        return;
+    }
+    
+    // Use the parsed number
+    const validAnswerId = answerIdNum;
+    
+    if (!confirm('Are you sure you want to assign extra marks to this student?')) {
+        return;
+    }
+    
+    // Disable button immediately to prevent double-clicks
+    if (element) {
+        element.disabled = true;
+        element.innerHTML = '⏳ Processing...';
+    }
+    
+    console.log('Assigning extra credit to answer ID:', validAnswerId);
+    
+    fetch(`/admin/assign-extra/${validAnswerId}`, {
+        method: 'POST',
+        headers: { 
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+    })
+        .then(response => {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                return response.json().then(err => {
+                    throw new Error(err.message || `Server error: ${response.status}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Response data:', data);
+            const flashDiv = document.getElementById('extra-flash');
+            if (data.success) {
+                if (flashDiv) {
+                    flashDiv.innerHTML = `<div style='background:#d1fae5;border:1px solid #6ee7b7;color:#065f46;padding:12px;border-radius:6px;margin-top:12px;'>✅ ${data.message}</div>`;
+                    setTimeout(() => { flashDiv.innerHTML = ''; }, 4000);
+                } else {
+                    showNotification(data.message || 'Extra credit assigned successfully!', 'success');
+                }
+                const targetBtn = element;
+                if (targetBtn) {
+                    targetBtn.disabled = true;
+                    targetBtn.innerHTML = '✅ Marks Given';
+                    targetBtn.style.background = '#6b7280';
+                    targetBtn.style.cursor = 'not-allowed';
+                    targetBtn.title = 'Extra marks already assigned';
+                }
+                // Reload the page after 1 second to show updated state
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            } else {
+                const errorMessage = data.message || 'Error assigning extra marks.';
+                console.error('Assignment failed:', errorMessage);
+                if (element) {
+                    element.disabled = false;
+                    element.innerHTML = '⭐ Give Marks';
+                }
+                if (flashDiv) {
+                    flashDiv.innerHTML = `<div style='background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:12px;border-radius:6px;margin-top:12px;'>❌ ${errorMessage}</div>`;
+                    setTimeout(() => { flashDiv.innerHTML = ''; }, 4000);
+                } else {
+                    showNotification(errorMessage, 'error');
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error assigning extra credit:', error);
+            const message = 'Error assigning extra marks: ' + (error.message || error);
+            if (element) {
+                element.disabled = false;
+                element.innerHTML = '⭐ Give Marks';
+            }
+            const flashDiv = document.getElementById('extra-flash');
+            if (flashDiv) {
+                flashDiv.innerHTML = `<div style='background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;padding:12px;border-radius:6px;margin-top:12px;'>❌ ${message}</div>`;
+                setTimeout(() => { flashDiv.innerHTML = ''; }, 4000);
+            } else {
+                showNotification(message, 'error');
+            }
+        });
+}
+
+// Modal Management
+function closeModal() {
+    document.getElementById('feedback-modal').style.display = 'none';
+}
+
+function resolveFromModal() {
+    const feedbackId = document.querySelector('.feedback-detail').dataset.feedbackId;
+    resolveFeedback(feedbackId);
+    closeModal();
+}
+
+
+
+function showNotification(message, type = 'info') {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.className = `notification notification-${type}`;
+    notification.innerHTML = `
+        <div class="notification-content">
+            <span class="notification-icon">${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span>
+            <span class="notification-message">${message}</span>
+            <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+        </div>
+    `;
+    
+    // Add to page
+    document.body.appendChild(notification);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.remove();
+        }
+    }, 3000);
+}
+
+
+// Content Management Functions
+function uploadContent() {
+    window.location.href = '/upload-material';
+}
+
+function manageMaterials() {
+    window.location.href = '/list-materials';
+}
+
+// Material Management Functions
+let currentMaterialId = null;
+
+function viewMaterial(materialId) {
+    currentMaterialId = materialId;
+    fetch(`/admin/material-details/${materialId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('material-view-content').innerHTML = `
+                    <div class="material-view" style="display:flex;flex-direction:column;gap:12px;">
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <div style="width:42px;height:42px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#eef2ff;border:1px solid #dbe4ff;font-size:20px;">📄</div>
+                            <div>
+                                <h4 style="margin:0;font-size:18px;">${data.material.title}</h4>
+                                <div style="font-size:12px;color:#6b7280;">ID: ${data.material.id}</div>
+                            </div>
+                        </div>
+                        <div class="material-meta" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                            <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                                <div style="font-size:12px;color:#6b7280;">Type</div>
+                                <div style="font-weight:600;">${data.material.material_type.toUpperCase()}</div>
+                            </div>
+                            <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                                <div style="font-size:12px;color:#6b7280;">Created</div>
+                                <div style="font-weight:600;">${data.material.created_at}</div>
+                            </div>
+                            <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                                <div style="font-size:12px;color:#6b7280;">User</div>
+                                <div style="font-weight:600;">#${data.material.user_id}</div>
+                            </div>
+                        </div>
+                        <div class="material-content" style="margin-top:6px;">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                                <h5 style="margin:0;">Content Preview</h5>
+                                <span style="font-size:12px;color:#64748b;">${data.material.content.length} chars</span>
+                            </div>
+                            <div class="content-preview" style="white-space:pre-wrap;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:12px;max-height:360px;overflow:auto;">${data.material.content.substring(0, 1000)}${data.material.content.length > 1000 ? '...' : ''}</div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('material-view-modal').style.display = 'block';
+            } else {
+                alert('Error loading material: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading the material.');
+        });
+}
+
+function editMaterial(materialId) {
+    currentMaterialId = materialId;
+    fetch(`/admin/material-details/${materialId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('edit-material-title').value = data.material.title;
+                document.getElementById('edit-material-content').value = data.material.content;
+                document.getElementById('edit-material-type').value = data.material.material_type;
+                
+                // Initialize character counters
+                updateCharCounters();
+                
+                // Update preview
+                updatePreview();
+                
+                // Update status
+                updateEditStatus('ready');
+                
+                document.getElementById('material-edit-modal').style.display = 'block';
+            } else {
+                alert('Error loading material: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading the material.');
+        });
+}
+
+function deleteMaterial(materialId) {
+    currentMaterialId = materialId;
+    fetch(`/admin/material-details/${materialId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('material-delete-info').innerHTML = `
+                    <div class="material-info">
+                        <h4>📄 ${data.material.title}</h4>
+                        <p><strong>Type:</strong> ${data.material.material_type.toUpperCase()}</p>
+                        <p><strong>Created:</strong> ${data.material.created_at}</p>
+                        <p><strong>Content Length:</strong> ${data.material.content.length} characters</p>
+                    </div>
+                `;
+                document.getElementById('material-delete-modal').style.display = 'block';
+            } else {
+                alert('Error loading material: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading the material.');
+        });
+}
+
+// Modal Management Functions
+function closeMaterialModal() {
+    document.getElementById('material-view-modal').style.display = 'none';
+    currentMaterialId = null;
+}
+
+function closeMaterialEditModal() {
+    document.getElementById('material-edit-modal').style.display = 'none';
+    currentMaterialId = null;
+}
+
+function closeMaterialDeleteModal() {
+    document.getElementById('material-delete-modal').style.display = 'none';
+    currentMaterialId = null;
+}
+
+function saveMaterialEdit() {
+    if (!currentMaterialId) {
+        alert('No material selected for editing.');
+        return;
+    }
+
+    const formData = {
+        title: document.getElementById('edit-material-title').value,
+        content: document.getElementById('edit-material-content').value,
+        material_type: document.getElementById('edit-material-type').value
+    };
+
+    if (!formData.title.trim() || !formData.content.trim()) {
+        alert('Please fill in all required fields.');
+        return;
+    }
+
+    // Update status to saving
+    updateEditStatus('saving');
+    const saveBtn = document.getElementById('save-btn');
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '💾 Saving...';
+
+    fetch(`/admin/update-material/${currentMaterialId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            updateEditStatus('saved');
+            setTimeout(() => {
+                alert('Material updated successfully!');
+                closeMaterialEditModal();
+                location.reload();
+            }, 1000);
+        } else {
+            updateEditStatus('error');
+            alert('Error updating material: ' + data.message);
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '💾 Save Changes';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        updateEditStatus('error');
+        alert('An error occurred while updating the material.');
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '💾 Save Changes';
+    });
+}
+
+function confirmMaterialDelete() {
+    if (!currentMaterialId) {
+        alert('No material selected for deletion.');
+        return;
+    }
+
+    fetch(`/admin/delete-material/${currentMaterialId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+            alert('Material deleted successfully!');
+            closeMaterialDeleteModal();
+                location.reload();
+            } else {
+                alert('Error deleting material: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while deleting the material.');
+        });
+    }
+
+// Enhanced Edit Modal Functions
+function updateCharCounters() {
+    const titleInput = document.getElementById('edit-material-title');
+    const contentTextarea = document.getElementById('edit-material-content');
+    const titleCount = document.getElementById('title-char-count');
+    const contentCount = document.getElementById('content-char-count');
+    
+    if (titleInput && titleCount) {
+        const titleLength = titleInput.value.length;
+        titleCount.textContent = `${titleLength}/200`;
+        titleCount.className = titleLength > 180 ? 'char-count warning' : 'char-count';
+    }
+    
+    if (contentTextarea && contentCount) {
+        const contentLength = contentTextarea.value.length;
+        contentCount.textContent = `${contentLength} characters`;
+        contentCount.className = contentLength > 5000 ? 'char-count warning' : 'char-count';
+    }
+}
+
+function updatePreview() {
+    const title = document.getElementById('edit-material-title').value;
+    const content = document.getElementById('edit-material-content').value;
+    const type = document.getElementById('edit-material-type').value;
+    const preview = document.getElementById('content-preview');
+    
+    if (title || content) {
+        preview.innerHTML = `
+            <div class="preview-material">
+                <h3 class="preview-title">${title || 'Untitled Material'}</h3>
+                <div class="preview-meta">
+                    <span class="preview-type">${type.toUpperCase()}</span>
+                    <span class="preview-length">${content.length} characters</span>
+                </div>
+                <div class="preview-text">${content.substring(0, 500)}${content.length > 500 ? '...' : ''}</div>
+            </div>
+        `;
+    } else {
+        preview.innerHTML = '<p class="preview-placeholder">Content preview will appear here...</p>';
+    }
+}
+
+function updateEditStatus(status) {
+    const statusBadge = document.getElementById('edit-status-badge');
+    const statusClasses = {
+        'ready': 'status-ready',
+        'saving': 'status-saving',
+        'saved': 'status-saved',
+        'error': 'status-error'
+    };
+    
+    const statusTexts = {
+        'ready': 'Ready',
+        'saving': 'Saving...',
+        'saved': 'Saved',
+        'error': 'Error'
+    };
+    
+    statusBadge.className = `status-badge ${statusClasses[status] || 'status-ready'}`;
+    statusBadge.textContent = statusTexts[status] || 'Ready';
+}
+
+function formatText(type) {
+    const textarea = document.getElementById('edit-material-content');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = textarea.value.substring(start, end);
+    
+    let formattedText = '';
+    switch(type) {
+        case 'bold':
+            formattedText = `**${selectedText}**`;
+            break;
+        case 'italic':
+            formattedText = `*${selectedText}*`;
+            break;
+    }
+    
+    if (formattedText) {
+        textarea.value = textarea.value.substring(0, start) + formattedText + textarea.value.substring(end);
+        textarea.focus();
+        textarea.setSelectionRange(start + formattedText.length, start + formattedText.length);
+        updateCharCounters();
+        updatePreview();
+    }
+}
+
+function insertLineBreak() {
+    const textarea = document.getElementById('edit-material-content');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    
+    textarea.value = textarea.value.substring(0, start) + '\n\n' + textarea.value.substring(end);
+    textarea.focus();
+    textarea.setSelectionRange(start + 2, start + 2);
+    updateCharCounters();
+    updatePreview();
+}
+
+function previewMaterial() {
+    updatePreview();
+    document.getElementById('content-preview').scrollIntoView({ behavior: 'smooth' });
+}
+
+function resetForm() {
+    if (confirm('Are you sure you want to reset all changes? This cannot be undone.')) {
+        editMaterial(currentMaterialId);
+    }
+}
+
+// Add event listeners for real-time updates
+document.addEventListener('DOMContentLoaded', function() {
+    const titleInput = document.getElementById('edit-material-title');
+    const contentTextarea = document.getElementById('edit-material-content');
+    const typeSelect = document.getElementById('edit-material-type');
+    
+    if (titleInput) {
+        titleInput.addEventListener('input', function() {
+            updateCharCounters();
+            updatePreview();
+        });
+    }
+    
+    if (contentTextarea) {
+        contentTextarea.addEventListener('input', function() {
+            updateCharCounters();
+            updatePreview();
+        });
+    }
+    
+    if (typeSelect) {
+        typeSelect.addEventListener('change', function() {
+            updatePreview();
+        });
+    }
+});
+
+// User Management Functions
+let currentUserId = null;
+
+function exportUsers() {
+    fetch('/admin/export-users')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Export failed');
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            // Create download link
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = 'users_export.csv';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            alert('Users exported successfully!');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while exporting users.');
+        });
+}
+
+function viewUserStats() {
+    fetch('/admin/user-statistics')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayUserStats(data.stats);
+                document.getElementById('user-stats-modal').style.display = 'block';
+            } else {
+                alert('Error loading user statistics: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading user statistics.');
+        });
+}
+
+function viewUser(userId) {
+    currentUserId = userId;
+    fetch(`/admin/user-details/${userId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayUserDetails(data.user);
+                document.getElementById('user-view-modal').style.display = 'block';
+            } else {
+                alert('Error loading user: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while loading the user.');
+        });
+}
+
+function editUser(userId) {
+    if (!userId) {
+        alert('Invalid user ID.');
+        return;
+    }
+    
+    currentUserId = userId;
+    
+    // Show loading state
+    updateUserEditStatus('saving');
+    
+    fetch(`/admin/user-details/${userId}`)
+        .then(response => {
+            // Check if response is JSON
+            const contentType = response.headers.get('content-type');
+            if (!contentType || !contentType.includes('application/json')) {
+                return response.text().then(text => {
+                    throw new Error(`Server returned non-JSON response: ${text}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success && data.user) {
+                populateUserEditForm(data.user);
+                loadUserStats(userId);
+                document.getElementById('user-edit-modal').style.display = 'block';
+                updateUserEditStatus('ready');
+            } else {
+                updateUserEditStatus('error');
+                const errorMsg = data.message || 'User not found';
+                alert('Error loading user: ' + errorMsg);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            updateUserEditStatus('error');
+            const errorMsg = error.message || 'An error occurred while loading the user.';
+            alert('Error: ' + errorMsg);
+        });
+}
+
+// User Modal Management Functions
+function closeUserModal() {
+    document.getElementById('user-view-modal').style.display = 'none';
+    currentUserId = null;
+}
+
+function closeUserEditModal() {
+    // Reset form
+    const form = document.getElementById('user-edit-form');
+    if (form) {
+        form.reset();
+    }
+    
+    // Reset status
+    updateUserEditStatus('ready');
+    
+    // Reset save button
+    const saveBtn = document.getElementById('save-user-btn');
+    if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="17 21 17 13 7 13 7 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="7 3 7 8 15 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Save Changes
+        `;
+    }
+    
+    // Clear user stats preview
+    const statsPreview = document.getElementById('user-stats-preview');
+    if (statsPreview) {
+        statsPreview.innerHTML = `
+            <div class="stats-loading-placeholder">
+                <div class="loading-spinner"></div>
+                <p>Loading statistics...</p>
+            </div>
+        `;
+    }
+    
+    // Hide modal
+    document.getElementById('user-edit-modal').style.display = 'none';
+    currentUserId = null;
+}
+
+function closeUserStatsModal() {
+    document.getElementById('user-stats-modal').style.display = 'none';
+}
+
+function displayUserDetails(user) {
+    const content = document.getElementById('user-view-content');
+    content.innerHTML = `
+        <div class="user-details-card" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="user-header" style="display:flex;align-items:center;gap:14px;">
+                <div class="user-avatar" style="width:56px;height:56px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#eef2ff;border:1px solid #dbe4ff;font-size:26px;">👤</div>
+                <div class="user-info">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <h3 style="margin:0;font-size:20px;">${user.username}</h3>
+                        <span class="user-badge" style="padding:4px 8px;border-radius:999px;font-size:12px;border:1px solid ${user.is_admin ? '#fde68a' : '#e5e7eb'};background:${user.is_admin ? '#fffbeb' : '#f8fafc'};">${user.is_admin ? '👑 Administrator' : '👤 Regular User'}</span>
+                    </div>
+                    <div class="user-email" style="color:#6b7280;font-size:13px;">${user.email}</div>
+                </div>
+            </div>
+            <div class="user-meta" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                <div class="meta-item" style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                    <div class="meta-label" style="font-size:12px;color:#6b7280;">🆔 User ID</div>
+                    <div class="meta-value" style="font-weight:600;">${user.id}</div>
+                </div>
+                <div class="meta-item" style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                    <div class="meta-label" style="font-size:12px;color:#6b7280;">📅 Joined</div>
+                    <div class="meta-value" style="font-weight:600;">${user.created_at}</div>
+                </div>
+                <div class="meta-item" style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:10px;">
+                    <div class="meta-label" style="font-size:12px;color:#6b7280;">📧 Email</div>
+                    <div class="meta-value" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${user.email}</div>
+                </div>
+            </div>
+            <div class="user-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                <div class="stat-card" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#ecfeff;border:1px solid #bae6fd;display:flex;align-items:center;justify-content:center;">📝</div>
+                    <div>
+                        <div style="font-size:12px;color:#64748b;">Total Quizzes</div>
+                        <div style="font-weight:700;">${user.total_quizzes || 0}</div>
+                    </div>
+                </div>
+                <div class="stat-card" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;display:flex;align-items:center;justify-content:center;">⭐</div>
+                    <div>
+                        <div style="font-size:12px;color:#64748b;">Average Score</div>
+                        <div style="font-weight:700;">${user.avg_score || 0}%</div>
+                    </div>
+                </div>
+                <div class="stat-card" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;display:flex;align-items:center;justify-content:center;">📚</div>
+                    <div>
+                        <div style="font-size:12px;color:#64748b;">Materials</div>
+                        <div style="font-weight:700;">${user.total_materials || 0}</div>
+                    </div>
+                </div>
+                <div class="stat-card" style="background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;display:flex;gap:10px;align-items:center;">
+                    <div style="width:36px;height:36px;border-radius:8px;background:#fff1f2;border:1px solid #fecdd3;display:flex;align-items:center;justify-content:center;">💬</div>
+                    <div>
+                        <div style="font-size:12px;color:#64748b;">Feedback</div>
+                        <div style="font-weight:700;">${user.total_feedback || 0}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function populateUserEditForm(user) {
+    // Reset form first
+    const form = document.getElementById('user-edit-form');
+    if (form) {
+        form.reset();
+    }
+    
+    // Populate fields
+    const usernameField = document.getElementById('edit-user-username');
+    const emailField = document.getElementById('edit-user-email');
+    const adminField = document.getElementById('edit-user-admin');
+    
+    if (usernameField) {
+        usernameField.value = user.username || '';
+    }
+    if (emailField) {
+        emailField.value = user.email || '';
+    }
+    if (adminField) {
+        adminField.value = (user.is_admin === true || user.is_admin === 'true') ? 'true' : 'false';
+    }
+    
+    // Reset status to ready
+    updateUserEditStatus('ready');
+    
+    // Update character counters
+    updateUserCharCounters();
+}
+
+function loadUserStats(userId) {
+    fetch(`/admin/user-statistics/${userId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayUserStatsPreview(data.stats);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading user stats:', error);
+        });
+}
+
+function displayUserStatsPreview(stats) {
+    const preview = document.getElementById('user-stats-preview');
+    preview.innerHTML = `
+        <div class="stats-preview-grid modern-stats-grid">
+            <div class="preview-stat modern-stat-card">
+                <div class="stat-icon-wrapper stat-icon-quizzes">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+            </div>
+                <div class="stat-content">
+                    <div class="preview-label">Quizzes</div>
+                    <div class="preview-value">${stats.total_quizzes || 0}</div>
+            </div>
+            </div>
+            <div class="preview-stat modern-stat-card">
+                <div class="stat-icon-wrapper stat-icon-score">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="preview-label">Avg Score</div>
+                    <div class="preview-value">${stats.avg_score || 0}%</div>
+                </div>
+            </div>
+            <div class="preview-stat modern-stat-card">
+                <div class="stat-icon-wrapper stat-icon-materials">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="preview-label">Materials</div>
+                    <div class="preview-value">${stats.total_materials || 0}</div>
+                </div>
+            </div>
+            <div class="preview-stat modern-stat-card">
+                <div class="stat-icon-wrapper stat-icon-feedback">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="preview-label">Feedback</div>
+                    <div class="preview-value">${stats.total_feedback || 0}</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function displayUserStats(stats) {
+    const content = document.getElementById('user-stats-content');
+    content.innerHTML = `
+        <div class="user-stats-overview">
+            <div class="stats-summary">
+                <h4>📊 Overall Statistics</h4>
+                <div class="summary-grid">
+                    <div class="summary-item">
+                        <span class="summary-label">👥 Total Users:</span>
+                        <span class="summary-value">${stats.total_users}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">👑 Admin Users:</span>
+                        <span class="summary-value">${stats.admin_users}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">📝 Total Quizzes:</span>
+                        <span class="summary-value">${stats.total_quizzes}</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">⭐ Average Score:</span>
+                        <span class="summary-value">${stats.avg_score}%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="recent-activity">
+                <h4>🕒 Recent Activity</h4>
+                <div class="activity-list">
+                    ${stats.recent_users.map(user => `
+                        <div class="activity-item">
+                            <span class="activity-user">${user.username}</span>
+                            <span class="activity-action">joined</span>
+                            <span class="activity-date">${user.created_at}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function saveUserEdit() {
+    if (!currentUserId) {
+        alert('No user selected for editing.');
+        return;
+    }
+
+    // Get form values
+    const username = document.getElementById('edit-user-username').value.trim();
+    const email = document.getElementById('edit-user-email').value.trim();
+    const isAdmin = document.getElementById('edit-user-admin').value === 'true';
+
+    // Validate required fields
+    if (!username) {
+        alert('Please enter a username.');
+        document.getElementById('edit-user-username').focus();
+        return;
+    }
+
+    if (!email) {
+        alert('Please enter an email address.');
+        document.getElementById('edit-user-email').focus();
+        return;
+    }
+
+    // Validate username length
+    if (username.length > 80) {
+        alert('Username must be 80 characters or less.');
+        document.getElementById('edit-user-username').focus();
+        return;
+    }
+
+    // Validate email format
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        alert('Please enter a valid email address.');
+        document.getElementById('edit-user-email').focus();
+        return;
+    }
+
+    // Validate email length
+    if (email.length > 120) {
+        alert('Email must be 120 characters or less.');
+        document.getElementById('edit-user-email').focus();
+        return;
+    }
+
+    // Build form data
+    const formData = {
+        username: username,
+        email: email,
+        is_admin: isAdmin
+    };
+
+    // Update status to saving
+    updateUserEditStatus('saving');
+    const saveBtn = document.getElementById('save-user-btn');
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = `
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="17 21 17 13 7 13 7 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="7 3 7 8 15 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Saving...
+    `;
+
+    fetch(`/admin/update-user/${currentUserId}`, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(response => {
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            return response.text().then(text => {
+                throw new Error(`Server returned non-JSON response: ${text}`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            updateUserEditStatus('saved');
+            setTimeout(() => {
+                alert('User updated successfully!');
+                closeUserEditModal();
+                location.reload();
+            }, 1000);
+        } else {
+            updateUserEditStatus('error');
+            const errorMsg = data.message || 'Unknown error occurred';
+            alert('Error updating user: ' + errorMsg);
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = `
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="17 21 17 13 7 13 7 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="7 3 7 8 15 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Save Changes
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        updateUserEditStatus('error');
+        const errorMsg = error.message || 'An error occurred while updating the user.';
+        alert('Error: ' + errorMsg);
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = `
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="17 21 17 13 7 13 7 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="7 3 7 8 15 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Save Changes
+        `;
+    });
+}
+
+function updateUserEditStatus(status) {
+    const statusBadge = document.getElementById('user-edit-status-badge');
+    if (!statusBadge) return;
+    
+    const statusTexts = {
+        'ready': 'Ready',
+        'saving': 'Saving...',
+        'saved': 'Saved',
+        'error': 'Error'
+    };
+    
+    // Remove existing status classes
+    statusBadge.classList.remove('status-saving', 'status-saved', 'status-error');
+    
+    // Add appropriate status class
+    if (status !== 'ready') {
+        statusBadge.classList.add(`status-${status}`);
+    }
+    
+    // Update text content, keeping the dot
+    const dot = statusBadge.querySelector('.status-dot');
+    if (dot) {
+        statusBadge.innerHTML = `<span class="status-dot"></span>${statusTexts[status] || 'Ready'}`;
+    } else {
+        statusBadge.innerHTML = `<span class="status-dot"></span>${statusTexts[status] || 'Ready'}`;
+    }
+}
+
+function updateUserCharCounters() {
+    const usernameInput = document.getElementById('edit-user-username');
+    const emailInput = document.getElementById('edit-user-email');
+    const usernameCount = document.getElementById('username-char-count');
+    const emailCount = document.getElementById('email-char-count');
+    
+    if (usernameInput && usernameCount) {
+        const usernameLength = usernameInput.value.length;
+        usernameCount.textContent = `${usernameLength}/80`;
+        usernameCount.className = usernameLength > 70 ? 'char-count warning' : 'char-count';
+    }
+    
+    if (emailInput && emailCount) {
+        const emailLength = emailInput.value.length;
+        emailCount.textContent = `${emailLength}/120`;
+        emailCount.className = emailLength > 100 ? 'char-count warning' : 'char-count';
+    }
+}
+
+function refreshUserStats() {
+    if (currentUserId) {
+        loadUserStats(currentUserId);
+    }
+}
+
+function exportUserStats() {
+    fetch('/admin/export-user-statistics')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Export failed');
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            // Create download link
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = 'user_statistics.csv';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            alert('User statistics exported successfully!');
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('An error occurred while exporting statistics.');
+        });
+}
+
+// Utility Functions
+function createUserCSV(users) {
+    const headers = ['ID', 'Username', 'Email', 'Admin', 'Created At'];
+    const rows = users.map(user => [
+        user.id,
+        user.username,
+        user.email,
+        user.is_admin ? 'Yes' : 'No',
+        user.created_at
+    ]);
+    
+    return [headers, ...rows].map(row => row.join(',')).join('\n');
+}
+
+function createStatsCSV(stats) {
+    const headers = ['Metric', 'Value'];
+    const rows = [
+        ['Total Users', stats.total_users],
+        ['Admin Users', stats.admin_users],
+        ['Total Quizzes', stats.total_quizzes],
+        ['Average Score', stats.avg_score + '%']
+    ];
+    
+    return [headers, ...rows].map(row => row.join(',')).join('\n');
+}
+
+function downloadCSV(content, filename) {
+    const blob = new Blob([content], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+// Add event listeners for user edit form
+document.addEventListener('DOMContentLoaded', function() {
+    const usernameInput = document.getElementById('edit-user-username');
+    const emailInput = document.getElementById('edit-user-email');
+    
+    if (usernameInput) {
+        usernameInput.addEventListener('input', updateUserCharCounters);
+    }
+    
+    if (emailInput) {
+        emailInput.addEventListener('input', updateUserCharCounters);
+    }
+});
+
+// Tab management
+function showTab(tabName) {
+    // Hide all tabs
+    document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    
+    // Remove active class from all buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    
+    // Show selected tab
+    document.getElementById(tabName + '-tab').classList.add('active');
+    
+    // Add active class to clicked button
+    event.target.classList.add('active');
+}
+
+// Leaderboard Management Functions
+let currentLeaderboardData = [];
+
+function refreshLeaderboard(searchTerm = '') {
+    const container = document.getElementById('admin-leaderboard-container');
+    container.innerHTML = '<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">⏳</div><p style="color: #64748b;">Loading leaderboard...</p></div>';
+    
+    const url = `/admin/leaderboard-data${searchTerm ? `?search=${encodeURIComponent(searchTerm)}` : ''}`;
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                currentLeaderboardData = data.leaderboard;
+                displayLeaderboard(data.leaderboard);
+            } else {
+                container.innerHTML = `<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">❌</div><p style="color: #ef4444;">${data.message}</p></div>`;
+            }
+        })
+        .catch(error => {
+            console.error('Error loading leaderboard:', error);
+            container.innerHTML = '<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">❌</div><p style="color: #ef4444;">Error loading leaderboard.</p></div>';
+        });
+}
+
+function displayLeaderboard(leaderboard) {
+    const container = document.getElementById('admin-leaderboard-container');
+    
+    if (!leaderboard || leaderboard.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 48px; margin-bottom: 16px;">📊</div>
+                <h3 style="color: #1f2937; margin-bottom: 8px;">No Leaderboard Entries</h3>
+                <p style="color: #64748b;">Users will appear here after completing quizzes.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let tableHTML = `
+        <div class="table-responsive" style="margin-top: 20px;">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th style="width: 80px;">Rank</th>
+                        <th style="width: 200px;">Username</th>
+                        <th style="width: 200px;">Email</th>
+                        <th style="width: 120px;">Score</th>
+                        <th style="width: 120px;">Quizzes</th>
+                        <th style="width: 150px;">Last Updated</th>
+                        <th style="width: 100px;">Role</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    leaderboard.forEach(entry => {
+        const rankDisplay = entry.rank <= 3 ? 
+            (entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : '🥉') : 
+            `#${entry.rank}`;
+        
+        const roleClass = entry.is_admin ? 'admin-badge' : 'user-badge';
+        const roleText = entry.is_admin ? '👑 Admin' : '👤 User';
+        
+        tableHTML += `
+            <tr class="feedback-row" style="${entry.rank <= 3 ? 'background: #fffbeb;' : ''}">
+                <td style="text-align: center; font-size: 24px; font-weight: 700;">
+                    ${rankDisplay}
+                </td>
+                <td style="font-weight: 600;">
+                    ${entry.username}
+                </td>
+                <td style="font-size: 13px; color: #6b7280;">
+                    ${entry.email}
+                </td>
+                <td style="text-align: center; font-size: 18px; font-weight: 700; color: #667eea;">
+                    ${entry.total_score}
+                </td>
+                <td style="text-align: center; font-weight: 600;">
+                    ${entry.total_quizzes}
+                </td>
+                <td style="font-size: 13px; color: #6b7280;">
+                    ${entry.last_updated}
+                </td>
+                <td>
+                    <span class="${roleClass}" style="display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600;">
+                        ${roleText}
+                    </span>
+                </td>
+            </tr>
+        `;
+    });
+    
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>
+        <div style="padding: 16px 24px; background: #f9fafb; border-top: 1px solid #e5e7eb; font-size: 14px; color: #6b7280;">
+            Showing <strong>${leaderboard.length}</strong> ${leaderboard.length === 1 ? 'entry' : 'entries'}
+        </div>
+    `;
+    
+    container.innerHTML = tableHTML;
+}
+
+function searchLeaderboard() {
+    const searchInput = document.getElementById('leaderboard-search');
+    const searchTerm = searchInput.value.trim();
+    refreshLeaderboard(searchTerm);
+}
+
+function exportLeaderboard() {
+    if (!currentLeaderboardData || currentLeaderboardData.length === 0) {
+        alert('No leaderboard data to export.');
+        return;
+    }
+    
+    // Create CSV content
+    const headers = ['Rank', 'Username', 'Email', 'Total Score', 'Total Quizzes', 'Last Updated', 'Is Admin'];
+    const rows = currentLeaderboardData.map(entry => [
+        entry.rank,
+        entry.username,
+        entry.email,
+        entry.total_score,
+        entry.total_quizzes,
+        entry.last_updated,
+        entry.is_admin ? 'Yes' : 'No'
+    ]);
+    
+    const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
+    
+    // Download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `leaderboard_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    
+    alert('Leaderboard exported successfully!');
+}
+
+function resetLeaderboard() {
+    if (!confirm('⚠️ WARNING: This will permanently delete all leaderboard scores and rankings!\n\nAre you absolutely sure you want to reset the entire leaderboard?')) {
+        return;
+    }
+    
+    if (!confirm('Final confirmation: This action CANNOT be undone. Proceed with resetting the leaderboard?')) {
+        return;
+    }
+    
+    fetch('/admin/reset-leaderboard', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ confirm: true })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            refreshLeaderboard();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error resetting leaderboard:', error);
+        alert('An error occurred while resetting the leaderboard.');
+    });
+}
+
+// Initialize charts when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Admin dashboard loaded');
+    
+    // Add event delegation for "Give Marks" buttons
+    document.addEventListener('click', function(e) {
+        if (e.target && e.target.classList.contains('give-marks-btn')) {
+            e.preventDefault();
+            e.stopPropagation();
+            const answerId = e.target.getAttribute('data-answer-id');
+            console.log('Give Marks button clicked, answer_id:', answerId);
+            if (answerId) {
+                assignExtraCredit(parseInt(answerId), e.target);
+            } else {
+                alert('Error: Answer ID not found. Cannot assign extra marks.');
+                console.error('Give Marks button clicked but data-answer-id is missing');
+            }
+        }
+    });
+    
+    // Add event listener for leaderboard tab
+    const leaderboardBtn = document.querySelector('.tab-btn[onclick*="leaderboard"]');
+    if (leaderboardBtn) {
+        leaderboardBtn.addEventListener('click', function() {
+            setTimeout(() => refreshLeaderboard(), 100);
+        });
+    }
+    
+    // Add event listener for quizzes tab (Contest Admin tab)
+    const quizzesBtn = document.querySelector('.tab-btn[onclick*="quizzes"]');
+    if (quizzesBtn) {
+        quizzesBtn.addEventListener('click', function() {
+            // Refresh quizzes when tab is opened
+            setTimeout(() => {
+                if (typeof refreshQuizzes === 'function') {
+                    refreshQuizzes();
+                }
+            }, 100);
+        });
+    }
+});
+
+// Scheduled Quizzes Management Functions
+let currentQuizId = null;
+let allMaterials = [];
+
+function refreshQuizzes() {
+    const container = document.getElementById('admin-quizzes-container');
+    container.innerHTML = '<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">⏳</div><p style="color: #64748b;">Loading quizzes...</p></div>';
+    
+    fetch('/admin/quizzes', {
+        credentials: 'same-origin'
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayQuizzes(data.quizzes);
+            } else {
+                container.innerHTML = `<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">❌</div><p style="color: #ef4444;">${data.message}</p></div>`;
+            }
+        })
+        .catch(error => {
+            console.error('Error loading quizzes:', error);
+            container.innerHTML = '<div style="text-align: center; padding: 60px 20px;"><div style="font-size: 48px; margin-bottom: 16px;">❌</div><p style="color: #ef4444;">Error loading quizzes.</p></div>';
+        });
+}
+
+function displayQuizzes(quizzes) {
+    const container = document.getElementById('admin-quizzes-container');
+    
+    if (!quizzes || quizzes.length === 0) {
+        container.innerHTML = `
+            <div style="text-align: center; padding: 60px 20px;">
+                <div style="font-size: 48px; margin-bottom: 16px;">📝</div>
+                <h3 style="color: #1f2937; margin-bottom: 8px;">No Quizzes Created</h3>
+                <p style="color: #64748b;">Click "Create New Quiz" to get started.</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = '<div style="display: grid; gap: 20px;">';
+    
+    quizzes.forEach(quiz => {
+        const statusClass = quiz.status === 'active' ? 'success' : quiz.status === 'upcoming' ? 'warning' : quiz.status === 'expired' ? 'danger' : 'secondary';
+        const statusIcon = quiz.status === 'active' ? '✅' : quiz.status === 'upcoming' ? '🔒' : quiz.status === 'expired' ? '⛔' : '📝';
+        
+        html += `
+            <div style="background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); border-left: 4px solid ${quiz.status === 'active' ? '#10b981' : quiz.status === 'upcoming' ? '#f59e0b' : quiz.status === 'expired' ? '#ef4444' : '#9ca3af'};">
+                <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px;">
+                    <div style="flex: 1;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                            <h3 style="margin: 0; font-size: 20px; color: #1f2937;">${quiz.title}</h3>
+                            <span style="padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; background: ${quiz.is_published ? '#d1fae5' : '#f3f4f6'}; color: ${quiz.is_published ? '#065f46' : '#4b5563'};">${quiz.is_published ? statusIcon + ' ' + quiz.status.toUpperCase() : '📝 DRAFT'}</span>
+                        </div>
+                        ${quiz.description ? `<p style="margin: 0 0 12px 0; color: #6b7280; font-size: 14px;">${quiz.description}</p>` : ''}
+                        <div style="display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: #6b7280;">
+                            <span>📚 Subject: <strong>${quiz.subject || 'General'}</strong></span>
+                            <span>📊 ${quiz.question_count} questions</span>
+                            <span>⏱️ ${quiz.duration_minutes} min</span>
+                            <span>🔄 ${quiz.max_attempts} attempts</span>
+                            <span>📅 ${new Date(quiz.start_time).toLocaleString()}</span>
+                            ${quiz.material ? `<span>📚 Material: ${quiz.material.title} (${quiz.material.material_type})</span>` : '<span>📚 No material linked</span>'}
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button onclick="editQuiz(${quiz.id})" class="btn btn-sm btn-info" title="Edit">✏️</button>
+                        <button onclick="toggleQuizPublish(${quiz.id}, ${quiz.is_published})" class="btn btn-sm ${quiz.is_published ? 'btn-warning' : 'btn-success'}" title="${quiz.is_published ? 'Unpublish' : 'Publish'}" data-testid="publish-quiz-btn-${quiz.id}">${quiz.is_published ? '🔒' : '✅'}</button>
+                        <button onclick="deleteQuiz(${quiz.id})" class="btn btn-sm btn-danger" title="Delete">🗑️</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += '</div>';
+    container.innerHTML = html;
+}
+
+function showCreateQuizModal() {
+    // Load materials first
+    fetch('/admin/get-materials', {
+        credentials: 'same-origin'
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                allMaterials = data.materials || [];
+                openQuizModal(null);
+            } else {
+                alert('Error loading materials. You can still create a quiz without linking a material.');
+                allMaterials = [];
+                openQuizModal(null);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading materials:', error);
+            alert('Error loading materials. You can still create a quiz without linking a material.');
+            allMaterials = [];
+            openQuizModal(null);
+        });
+}
+
+function openQuizModal(quizId) {
+    currentQuizId = quizId;
+    
+    // Create modal HTML
+    const modalHtml = `
+        <div id="quiz-modal" class="modal" style="display: block;">
+            <div class="modal-content" style="max-width: 700px;">
+                <div class="modal-header">
+                    <h3>${quizId ? '✏️ Edit Quiz' : '➕ Create New Quiz'}</h3>
+                    <span class="close" onclick="closeQuizModal()">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <form id="quiz-form" style="display: flex; flex-direction: column; gap: 16px;">
+                        <div class="form-group">
+                            <label for="quiz-title" style="display: block; margin-bottom: 6px; font-weight: 600;">📝 Quiz Title *</label>
+                            <input type="text" id="quiz-title" data-testid="quiz-title-input" required style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;" placeholder="Enter quiz title">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="quiz-description" style="display: block; margin-bottom: 6px; font-weight: 600;">📄 Description</label>
+                            <textarea id="quiz-description" rows="3" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; resize: vertical;" placeholder="Enter quiz description"></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="quiz-subject" style="display: block; margin-bottom: 6px; font-weight: 600;">📚 Subject/Topic *</label>
+                            <input type="text" id="quiz-subject" data-testid="quiz-subject-input" required style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;" placeholder="e.g., Mathematics, Science, History" value="General">
+                            <small style="color: #6b7280; font-size: 12px;">This determines the subject-based ranking</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label style="display: block; margin-bottom: 8px; font-weight: 600;">📚 Study Material *</label>
+                            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                                <select id="quiz-material" style="flex: 1; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                    <option value="">-- Select Material --</option>
+                                    ${allMaterials.map(m => `<option value="${m.id}">${m.title} (${m.material_type})</option>`).join('')}
+                                </select>
+                                <button type="button" onclick="showUploadMaterialInQuiz()" class="btn btn-secondary" style="white-space: nowrap;">📤 Upload New</button>
+                            </div>
+                            <small style="color: #6b7280; font-size: 12px;">Questions will be automatically generated from the selected material</small>
+                        </div>
+                        
+                        <div id="upload-material-section" style="display: none; padding: 15px; background: #f9fafb; border-radius: 8px; margin-bottom: 16px; border: 2px dashed #d1d5db;">
+                            <h4 style="margin: 0 0 10px 0; font-size: 14px; font-weight: 600;">Upload New Material</h4>
+                            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                                <select id="material-upload-type" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                    <option value="file">📄 Upload PDF/Text File</option>
+                                    <option value="text">📝 Paste Text</option>
+                                    <option value="url">🔗 Enter URL</option>
+                                </select>
+                            </div>
+                            <div id="material-upload-inputs">
+                                <input type="file" id="material-file-input" accept=".pdf,.txt" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+                                <input type="text" id="material-title-input" placeholder="Material Title" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+                                <button type="button" onclick="uploadMaterialForQuiz()" class="btn btn-primary" style="width: 100%;">Upload Material</button>
+                            </div>
+                            <button type="button" onclick="hideUploadMaterialInQuiz()" class="btn btn-secondary" style="width: 100%; margin-top: 8px;">Cancel Upload</button>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                            <div class="form-group">
+                                <label for="quiz-num-questions" style="display: block; margin-bottom: 6px; font-weight: 600;">❓ Number of Questions *</label>
+                                <input type="number" id="quiz-num-questions" required min="5" max="30" value="10" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                <small style="color: #6b7280; font-size: 12px;">Between 5-30 questions</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="quiz-difficulty" style="display: block; margin-bottom: 6px; font-weight: 600;">⚡ Difficulty *</label>
+                                <select id="quiz-difficulty" required style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                                    <option value="easy">Easy</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="hard">Hard</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                            <div class="form-group">
+                                <label for="quiz-start-time" style="display: block; margin-bottom: 6px; font-weight: 600;">🟢 Start Date & Time *</label>
+                                <input type="datetime-local" id="quiz-start-time" data-testid="quiz-start-time-input" required style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="quiz-end-time" style="display: block; margin-bottom: 6px; font-weight: 600;">🔴 End Date & Time *</label>
+                                <input type="datetime-local" id="quiz-end-time" data-testid="quiz-end-time-input" required style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                            </div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                            <div class="form-group">
+                                <label for="quiz-duration" style="display: block; margin-bottom: 6px; font-weight: 600;">⏱️ Duration (minutes) *</label>
+                                <input type="number" id="quiz-duration" required min="1" value="30" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="quiz-max-attempts" style="display: block; margin-bottom: 6px; font-weight: 600;">🔄 Max Attempts *</label>
+                                <input type="number" id="quiz-max-attempts" required min="1" value="1" style="width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;">
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" onclick="closeQuizModal()">❌ Cancel</button>
+                    <button class="btn btn-primary" onclick="saveQuiz()" id="save-quiz-btn" data-testid="save-quiz-btn">💾 ${quizId ? 'Update' : 'Create'} Quiz</button>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Add modal to page
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // Add upload type change listener
+    setTimeout(() => {
+        const uploadTypeSelect = document.getElementById('material-upload-type');
+        if (uploadTypeSelect) {
+            uploadTypeSelect.addEventListener('change', updateMaterialUploadInputs);
+        }
+    }, 100);
+    
+    // Load quiz data if editing
+    if (quizId) {
+        loadQuizData(quizId);
+    }
+}
+
+function closeQuizModal() {
+    const modal = document.getElementById('quiz-modal');
+    if (modal) {
+        modal.remove();
+    }
+    currentQuizId = null;
+}
+
+function loadQuizData(quizId) {
+    fetch(`/admin/quiz/${quizId}`, {
+        credentials: 'same-origin'
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const quiz = data.quiz;
+                document.getElementById('quiz-title').value = quiz.title;
+                document.getElementById('quiz-description').value = quiz.description || '';
+                document.getElementById('quiz-subject').value = quiz.subject || 'General';
+                document.getElementById('quiz-material').value = quiz.material_id || '';
+                document.getElementById('quiz-start-time').value = new Date(quiz.start_time).toISOString().slice(0, 16);
+                document.getElementById('quiz-end-time').value = new Date(quiz.end_time).toISOString().slice(0, 16);
+                document.getElementById('quiz-duration').value = quiz.duration_minutes;
+                document.getElementById('quiz-max-attempts').value = quiz.max_attempts;
+                // Set question generation fields if they exist
+                const numQuestions = document.getElementById('quiz-num-questions');
+                const difficulty = document.getElementById('quiz-difficulty');
+                if (numQuestions) numQuestions.value = quiz.num_questions || 10;
+                if (difficulty) difficulty.value = quiz.difficulty || 'medium';
+            } else {
+                alert('Error loading quiz data: ' + data.message);
+                closeQuizModal();
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error loading quiz data.');
+            closeQuizModal();
+        });
+}
+
+function saveQuiz() {
+    const title = document.getElementById('quiz-title').value.trim();
+    const description = document.getElementById('quiz-description').value.trim();
+    const subject = document.getElementById('quiz-subject').value.trim();
+    const materialId = document.getElementById('quiz-material').value;
+    const numQuestions = parseInt(document.getElementById('quiz-num-questions').value);
+    const difficulty = document.getElementById('quiz-difficulty').value;
+    const startTime = document.getElementById('quiz-start-time').value;
+    const endTime = document.getElementById('quiz-end-time').value;
+    const duration = parseInt(document.getElementById('quiz-duration').value);
+    const maxAttempts = parseInt(document.getElementById('quiz-max-attempts').value);
+    
+    if (!title || !subject || !startTime || !endTime || !duration || !maxAttempts || !materialId) {
+        alert('Please fill in all required fields, including Study Material.');
+        return;
+    }
+    
+    if (!numQuestions || numQuestions < 5 || numQuestions > 30) {
+        alert('Number of questions must be between 5 and 30.');
+        return;
+    }
+    
+    if (new Date(endTime) <= new Date(startTime)) {
+        alert('End time must be after start time.');
+        return;
+    }
+    
+    const saveBtn = document.getElementById('save-quiz-btn');
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '💾 Creating Quiz & Generating Questions...';
+    
+    const quizData = {
+        title: title,
+        description: description,
+        subject: subject,
+        material_id: materialId,
+        num_questions: numQuestions,
+        difficulty: difficulty,
+        start_time: new Date(startTime).toISOString(),
+        end_time: new Date(endTime).toISOString(),
+        duration_minutes: duration,
+        max_attempts: maxAttempts
+    };
+    
+    const url = currentQuizId ? `/admin/quiz/${currentQuizId}/update` : '/admin/quiz/create';
+    const method = currentQuizId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        credentials: 'same-origin',  // Include cookies/session for authentication
+        body: JSON.stringify(quizData)
+    })
+    .then(response => {
+        if (!response.ok) {
+            // Handle non-200 responses
+            if (response.status === 401) {
+                alert('❌ Authentication Error: Please log in again. Your session may have expired.');
+                window.location.href = '/admin/login';
+                return;
+            }
+            return response.json().then(data => {
+                throw new Error(data.message || `Server error (${response.status})`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            alert(currentQuizId ? 'Quiz updated successfully!' : 'Quiz created successfully with ' + (data.questions_generated || 0) + ' questions generated!');
+            closeQuizModal();
+            refreshQuizzes();
+        } else {
+            alert('Error: ' + data.message);
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = currentQuizId ? '💾 Update Quiz' : '💾 Create Quiz';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while saving the quiz: ' + error.message);
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = currentQuizId ? '💾 Update Quiz' : '💾 Create Quiz';
+    });
+}
+
+function editQuiz(quizId) {
+    // Load materials first, then show modal
+    fetch('/admin/get-materials', {
+        credentials: 'same-origin'
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                allMaterials = data.materials || [];
+                openQuizModal(quizId);
+            } else {
+                alert('Error loading materials.');
+                allMaterials = [];
+                openQuizModal(quizId);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading materials:', error);
+            allMaterials = [];
+            openQuizModal(quizId);
+        });
+}
+
+function toggleQuizPublish(quizId, isCurrentlyPublished) {
+    const action = isCurrentlyPublished ? 'unpublish' : 'publish';
+    
+    if (!isCurrentlyPublished) {
+        // Before publishing, check if quiz has questions
+        fetch(`/admin/quiz/${quizId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.quiz.questions && data.quiz.questions.length === 0) {
+                    alert('⚠️ Cannot publish quiz without questions. Please add questions first.');
+                    return;
+                }
+                
+                if (!confirm(`Are you sure you want to ${action} this quiz?\n\nThis will make the quiz visible to all students.`)) {
+                    return;
+                }
+                
+                performPublishAction(quizId, !isCurrentlyPublished);
+            })
+            .catch(error => {
+                console.error('Error checking quiz:', error);
+                if (!confirm(`Are you sure you want to ${action} this quiz?`)) {
+                    return;
+                }
+                performPublishAction(quizId, !isCurrentlyPublished);
+            });
+    } else {
+        if (!confirm(`Are you sure you want to ${action} this quiz?\n\nThis will hide the quiz from students.`)) {
+            return;
+        }
+        performPublishAction(quizId, !isCurrentlyPublished);
+    }
+}
+
+function performPublishAction(quizId, isPublished) {
+    fetch(`/admin/quiz/${quizId}/publish`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+            is_published: isPublished
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            refreshQuizzes();
+        } else {
+            alert('❌ Error: ' + data.message + '\n\n' + (isPublished ? 'Make sure the quiz has at least one question before publishing.' : ''));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('❌ An error occurred while publishing the quiz.');
+    });
+}
+
+function deleteQuiz(quizId) {
+    if (!confirm('⚠️ Are you sure you want to delete this quiz? This action cannot be undone!')) {
+        return;
+    }
+    
+    fetch(`/admin/quiz/${quizId}/delete`, {
+        method: 'DELETE',
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Quiz deleted successfully!');
+            refreshQuizzes();
+        } else {
+            alert('Error: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred while deleting the quiz.');
+    });
+}
+
+// Contest Management Functions
+let currentContestId = null;
+
+function showCreateContestModal() {
+    currentContestId = null;
+    document.getElementById('contest-modal-title').textContent = 'Create New Contest';
+    document.getElementById('contest-submit-btn').textContent = 'Create Contest';
+    document.getElementById('contest-id').value = '';
+    document.getElementById('create-contest-form').reset();
+    document.getElementById('create-contest-modal').style.display = 'block';
+}
+
+function closeCreateContestModal() {
+    document.getElementById('create-contest-modal').style.display = 'none';
+    currentContestId = null;
+    // Reset form
+    document.getElementById('create-contest-form').reset();
+    document.getElementById('contest-id').value = '';
+}
+
+function editContest(contestId) {
+    currentContestId = contestId;
+    // Fetch contest details
+    fetch(`/admin/contest/${contestId}`, {
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.contest) {
+            const contest = data.contest;
+            document.getElementById('contest-modal-title').textContent = 'Edit Contest';
+            document.getElementById('contest-submit-btn').textContent = 'Update Contest';
+            document.getElementById('contest-id').value = contest.id;
+            document.getElementById('contest-title').value = contest.title || '';
+            document.getElementById('contest-description').value = contest.description || '';
+            document.getElementById('contest-material').value = contest.material_id || '';
+            
+            // Format datetime for datetime-local input
+            const startTime = new Date(contest.start_time);
+            const endTime = new Date(contest.end_time);
+            document.getElementById('contest-start-time').value = formatDateTimeLocal(startTime);
+            document.getElementById('contest-end-time').value = formatDateTimeLocal(endTime);
+            
+            document.getElementById('contest-duration').value = contest.duration_minutes || 60;
+            document.getElementById('contest-questions').value = contest.total_questions || 10;
+            document.getElementById('contest-difficulty').value = contest.difficulty || 'medium';
+            
+            document.getElementById('create-contest-modal').style.display = 'block';
+        } else {
+            alert('Error loading contest: ' + (data.message || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error loading contest details. Please try again.');
+    });
+}
+
+function formatDateTimeLocal(date) {
+    const d = new Date(date);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+}
+
+function saveContest() {
+    const form = document.getElementById('create-contest-form');
+    const formData = new FormData(form);
+    const contestId = formData.get('contest_id');
+    
+    // Validate required fields
+    const title = formData.get('title');
+    const material_id = formData.get('material_id');
+    const start_time = formData.get('start_time');
+    const end_time = formData.get('end_time');
+    
+    if (!title || !material_id || !start_time || !end_time) {
+        alert('Please fill in all required fields (Title, Material, Start Time, End Time).');
+        return;
+    }
+    
+    const data = {
+        title: title,
+        description: formData.get('description'),
+        material_id: material_id,
+        start_time: start_time,
+        end_time: end_time,
+        duration_minutes: parseInt(formData.get('duration_minutes')) || 60,
+        total_questions: parseInt(formData.get('total_questions')) || 10,
+        difficulty: formData.get('difficulty') || 'medium'
+    };
+    
+    // Convert local datetime to ISO format
+    if (data.start_time) {
+        data.start_time = new Date(data.start_time).toISOString();
+    }
+    if (data.end_time) {
+        data.end_time = new Date(data.end_time).toISOString();
+    }
+    
+    // Show loading state
+    const submitBtn = document.getElementById('contest-submit-btn');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = contestId ? '⏳ Updating Contest...' : '⏳ Creating Contest...';
+    
+    const url = contestId ? `/admin/contest/${contestId}/update` : '/admin/create-contest';
+    const method = contestId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            if (response.status === 401) {
+                alert('❌ Authentication Error: Please log in again. Your session may have expired.');
+                window.location.href = '/admin/login';
+                return;
+            }
+            return response.json().then(data => {
+                throw new Error(data.message || `Server error (${response.status})`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data && data.success) {
+            alert(contestId ? 
+                '🎉 Contest updated successfully!' : 
+                '🎉 Contest created successfully with ' + (data.questions_generated || 0) + ' questions generated!');
+            closeCreateContestModal();
+            window.location.reload();
+        } else {
+            alert('Error ' + (contestId ? 'updating' : 'creating') + ' contest: ' + (data?.message || 'Unknown error'));
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error ' + (contestId ? 'updating' : 'creating') + ' contest: ' + (error.message || 'An error occurred. Check the console for details.'));
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    });
+}
+
+function deleteContest(contestId, contestTitle) {
+    document.getElementById('delete-contest-id').textContent = contestId;
+    document.getElementById('delete-contest-title').textContent = contestTitle;
+    document.getElementById('confirm-delete-contest-btn').setAttribute('data-contest-id', contestId);
+    document.getElementById('delete-contest-modal').style.display = 'block';
+}
+
+function closeDeleteContestModal() {
+    document.getElementById('delete-contest-modal').style.display = 'none';
+}
+
+function confirmDeleteContest() {
+    const contestId = document.getElementById('confirm-delete-contest-btn').getAttribute('data-contest-id');
+    if (!contestId) {
+        alert('Error: Contest ID not found');
+        return;
+    }
+    
+    const deleteBtn = document.getElementById('confirm-delete-contest-btn');
+    const originalText = deleteBtn.innerHTML;
+    deleteBtn.disabled = true;
+    deleteBtn.innerHTML = '⏳ Deleting...';
+    
+    fetch(`/admin/contest/${contestId}/delete`, {
+        method: 'DELETE',
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            if (response.status === 401) {
+                alert('❌ Authentication Error: Please log in again.');
+                window.location.href = '/admin/login';
+                return;
+            }
+            return response.json().then(data => {
+                throw new Error(data.message || `Server error (${response.status})`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data && data.success) {
+            alert('🎉 Contest deleted successfully!');
+            closeDeleteContestModal();
+            window.location.reload();
+        } else {
+            alert('Error deleting contest: ' + (data?.message || 'Unknown error'));
+            deleteBtn.disabled = false;
+            deleteBtn.innerHTML = originalText;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error deleting contest: ' + (error.message || 'An error occurred.'));
+        deleteBtn.disabled = false;
+        deleteBtn.innerHTML = originalText;
+    });
+}
+
+function refreshContests() {
+    // Reload the page to refresh contests data
+    window.location.reload();
+}
+
+// Close modals when clicking outside
+document.addEventListener('click', function(event) {
+    const contestModal = document.getElementById('create-contest-modal');
+    const deleteModal = document.getElementById('delete-contest-modal');
+    
+    if (contestModal && event.target == contestModal) {
+        closeCreateContestModal();
+    }
+    if (deleteModal && event.target == deleteModal) {
+        closeDeleteContestModal();
+    }
+});
+
+// Material upload functions for quiz creation
+function showUploadMaterialInQuiz() {
+    const section = document.getElementById('upload-material-section');
+    if (section) {
+        section.style.display = 'block';
+        updateMaterialUploadInputs();
+    }
+}
+
+function hideUploadMaterialInQuiz() {
+    const section = document.getElementById('upload-material-section');
+    if (section) {
+        section.style.display = 'none';
+        const fileInput = document.getElementById('material-file-input');
+        const titleInput = document.getElementById('material-title-input');
+        const uploadType = document.getElementById('material-upload-type');
+        if (fileInput) fileInput.value = '';
+        if (titleInput) titleInput.value = '';
+        if (uploadType) uploadType.value = 'file';
+        updateMaterialUploadInputs();
+    }
+}
+
+function updateMaterialUploadInputs() {
+    const uploadTypeSelect = document.getElementById('material-upload-type');
+    if (!uploadTypeSelect) return;
+    
+    const uploadType = uploadTypeSelect.value;
+    const inputsContainer = document.getElementById('material-upload-inputs');
+    if (!inputsContainer) return;
+    
+    if (uploadType === 'file') {
+        inputsContainer.innerHTML = `
+            <input type="file" id="material-file-input" accept=".pdf,.txt" style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+            <input type="text" id="material-title-input" placeholder="Material Title" required style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+            <button type="button" onclick="uploadMaterialForQuiz()" class="btn btn-primary" style="width: 100%;">Upload Material</button>
+        `;
+    } else if (uploadType === 'text') {
+        inputsContainer.innerHTML = `
+            <textarea id="material-text-input" placeholder="Paste your text content here..." rows="5" required style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px; resize: vertical;"></textarea>
+            <input type="text" id="material-title-input" placeholder="Material Title" required style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+            <button type="button" onclick="uploadMaterialForQuiz()" class="btn btn-primary" style="width: 100%;">Upload Material</button>
+        `;
+    } else if (uploadType === 'url') {
+        inputsContainer.innerHTML = `
+            <input type="url" id="material-url-input" placeholder="https://example.com/article" required style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+            <input type="text" id="material-title-input" placeholder="Material Title" required style="width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; margin-bottom: 10px;">
+            <button type="button" onclick="uploadMaterialForQuiz()" class="btn btn-primary" style="width: 100%;">Upload Material</button>
+        `;
+    }
+}
+
+function uploadMaterialForQuiz() {
+    const uploadType = document.getElementById('material-upload-type').value;
+    const titleInput = document.getElementById('material-title-input');
+    const title = titleInput ? titleInput.value.trim() : '';
+    
+    if (!title) {
+        alert('Please enter a material title.');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('title', title);
+    formData.append('upload_type', uploadType);
+    
+    if (uploadType === 'file') {
+        const fileInput = document.getElementById('material-file-input');
+        if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+            alert('Please select a file.');
+            return;
+        }
+        formData.append('material_file', fileInput.files[0]);
+    } else if (uploadType === 'text') {
+        const textInput = document.getElementById('material-text-input');
+        if (!textInput || !textInput.value.trim()) {
+            alert('Please paste some text content.');
+            return;
+        }
+        formData.append('pasted_text', textInput.value.trim());
+    } else if (uploadType === 'url') {
+        const urlInput = document.getElementById('material-url-input');
+        if (!urlInput || !urlInput.value.trim()) {
+            alert('Please enter a URL.');
+            return;
+        }
+        formData.append('material_url', urlInput.value.trim());
+    }
+    
+    // Show loading
+    const uploadBtn = event.target;
+    const originalText = uploadBtn.innerHTML;
+    uploadBtn.disabled = true;
+    uploadBtn.innerHTML = '⏳ Uploading...';
+    
+    fetch('/upload-material', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (response.redirected) {
+            return fetch('/admin/get-materials', {
+                credentials: 'same-origin'
+            }).then(r => r.json());
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success || data.materials) {
+            return fetch('/admin/get-materials', {
+                credentials: 'same-origin'
+            }).then(r => r.json());
+        } else {
+            throw new Error(data.message || 'Upload failed');
+        }
+    })
+    .then(data => {
+        if (data.success) {
+            allMaterials = data.materials || [];
+            const materialSelect = document.getElementById('quiz-material');
+            if (materialSelect) {
+                materialSelect.innerHTML = '<option value="">-- Select Material --</option>' +
+                    allMaterials.map(m => `<option value="${m.id}">${m.title} (${m.material_type})</option>`).join('');
+                if (allMaterials.length > 0) {
+                    materialSelect.value = allMaterials[allMaterials.length - 1].id;
+                }
+            }
+            hideUploadMaterialInQuiz();
+            alert('Material uploaded successfully!');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error uploading material: ' + (error.message || 'Unknown error'));
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = originalText;
+    });
+}
+
+</script>
+
+<style>
+/* Additional Admin Leaderboard Styles */
+.admin-badge {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.user-badge {
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+}
+</style>
+
+{% endblock %}

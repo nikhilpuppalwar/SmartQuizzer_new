@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}{{ contest.title }} - Leaderboard{% endblock %}
+
+{% block content %}
+<div class="leaderboard-container">
+    <div class="leaderboard-header">
+        <div class="header-content">
+            <h1>🏆 Contest Leaderboard</h1>
+            <h2 class="contest-title">{{ contest.title }}</h2>
+        </div>
+        <div class="header-actions">
+            <a href="{{ url_for('contests_list') }}" class="btn btn-secondary">← Back to Contests</a>
+            {% if has_attempted %}
+            <a href="{{ url_for('contest_results', contest_id=contest.id) }}" class="btn btn-primary">View My Results</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Contest Info -->
+    <div class="contest-info-card">
+        <div class="info-item">
+            <span class="info-label">📚 Material:</span>
+            <span class="info-value">{{ contest.material.title if contest.material else 'N/A' }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">❓ Questions:</span>
+            <span class="info-value">{{ contest.total_questions }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">⏱️ Duration:</span>
+            <span class="info-value">{{ contest.duration_minutes }} minutes</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">⚡ Difficulty:</span>
+            <span class="info-value">{{ contest.difficulty|title }}</span>
+        </div>
+    </div>
+
+    <!-- User Rank Card (if user has attempted) -->
+    {% if user_rank %}
+    <div class="user-rank-card">
+        <div class="rank-badge-large">
+            {% if user_rank == 1 %}
+                🥇
+            {% elif user_rank == 2 %}
+                🥈
+            {% elif user_rank == 3 %}
+                🥉
+            {% else %}
+                #{{ user_rank }}
+            {% endif %}
+        </div>
+        <div class="rank-info">
+            <h3>Your Rank</h3>
+            <p class="rank-text">You are ranked <strong>#{{ user_rank }}</strong> in this contest!</p>
+        </div>
+    </div>
+    {% elif not has_attempted %}
+    <div class="info-message">
+        <p>💡 You haven't participated in this contest yet. Complete the contest to see your rank!</p>
+    </div>
+    {% endif %}
+
+    <!-- Leaderboard Table -->
+    <div class="leaderboard-section">
+        <h3 class="section-title">🏆 Rankings</h3>
+        {% if leaderboard %}
+        <div class="leaderboard-table-wrapper">
+            <table class="leaderboard-table">
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Username</th>
+                        <th>Score</th>
+                        <th>Time Taken</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in leaderboard %}
+                    <tr class="{% if user_rank and entry.rank == user_rank %}current-user-row{% endif %}">
+                        <td class="rank-cell">
+                            {% if entry.rank == 1 %}
+                                <span class="medal gold">🥇</span>
+                            {% elif entry.rank == 2 %}
+                                <span class="medal silver">🥈</span>
+                            {% elif entry.rank == 3 %}
+                                <span class="medal bronze">🥉</span>
+                            {% else %}
+                                <span class="rank-number">#{{ entry.rank }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="username-cell">
+                            <strong>{{ entry.username }}</strong>
+                            {% if user_rank and entry.rank == user_rank %}
+                                <span class="you-badge">(You)</span>
+                            {% endif %}
+                        </td>
+                        <td class="score-cell">
+                            <span class="score-value">{{ entry.score }}/{{ contest.total_questions }}</span>
+                            <span class="score-percentage">({{ ((entry.score / contest.total_questions) * 100)|round(1) }}%)</span>
+                        </td>
+                        <td class="time-cell">
+                            {{ (entry.time_taken // 60) }}m {{ entry.time_taken % 60 }}s
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-leaderboard">
+            <p>📊 No participants yet. Be the first to complete this contest!</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.leaderboard-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.leaderboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.header-content {
+    flex: 1;
+}
+
+.leaderboard-header h1 {
+    font-size: 2.5rem;
+    margin-bottom: 10px;
+    color: #1f2937;
+}
+
+.contest-title {
+    font-size: 1.3rem;
+    color: #6b7280;
+    font-weight: 400;
+    margin: 0;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.contest-info-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 25px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: space-around;
+}
+
+.info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.info-label {
+    font-size: 0.9rem;
+    color: #6b7280;
+    font-weight: 500;
+}
+
+.info-value {
+    font-size: 1.1rem;
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.user-rank-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-radius: 16px;
+    padding: 30px;
+    margin-bottom: 25px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+}
+
+.rank-badge-large {
+    font-size: 4rem;
+    line-height: 1;
+}
+
+.rank-info h3 {
+    margin: 0 0 10px 0;
+    font-size: 1.5rem;
+}
+
+.rank-text {
+    margin: 0;
+    font-size: 1.1rem;
+    opacity: 0.95;
+}
+
+.info-message {
+    background: #fef3c7;
+    border: 2px solid #fbbf24;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 25px;
+    text-align: center;
+    color: #92400e;
+    font-size: 1.1rem;
+}
+
+.leaderboard-section {
+    background: white;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.section-title {
+    font-size: 1.8rem;
+    margin-bottom: 20px;
+    color: #1f2937;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 10px;
+}
+
+.leaderboard-table-wrapper {
+    overflow-x: auto;
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.leaderboard-table thead {
+    background: #f9fafb;
+}
+
+.leaderboard-table th {
+    padding: 15px 12px;
+    text-align: left;
+    font-weight: 600;
+    color: #374151;
+    border-bottom: 2px solid #e5e7eb;
+    font-size: 0.95rem;
+}
+
+.leaderboard-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.leaderboard-table tbody tr:hover {
+    background: #f9fafb;
+}
+
+.current-user-row {
+    background: #eff6ff !important;
+    font-weight: 600;
+    border-left: 4px solid #3b82f6;
+}
+
+.rank-cell {
+    text-align: center;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.medal {
+    font-size: 1.8rem;
+}
+
+.rank-number {
+    color: #6b7280;
+}
+
+.username-cell {
+    font-size: 1.05rem;
+}
+
+.you-badge {
+    background: #3b82f6;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-left: 8px;
+}
+
+.score-cell {
+    font-weight: 600;
+}
+
+.score-value {
+    color: #1f2937;
+    font-size: 1.1rem;
+}
+
+.score-percentage {
+    color: #6b7280;
+    font-size: 0.9rem;
+    margin-left: 8px;
+}
+
+.time-cell {
+    color: #6b7280;
+    font-family: 'Courier New', monospace;
+}
+
+.empty-leaderboard {
+    text-align: center;
+    padding: 60px 20px;
+    color: #6b7280;
+    font-size: 1.2rem;
+}
+
+.btn {
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: all 0.3s;
+}
+
+.btn-primary {
+    background: #3b82f6;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #2563eb;
+}
+
+.btn-secondary {
+    background: #6b7280;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #4b5563;
+}
+</style>
+{% endblock %}
+

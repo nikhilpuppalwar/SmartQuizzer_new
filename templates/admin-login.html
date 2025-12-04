@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Login - AI SmartQuizzer{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<style>
+    .input-group {
+        display: flex;
+        align-items: stretch;
+    }
+    .input-group .form-control {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+    }
+    .input-group-text {
+        display: flex;
+        align-items: center;
+        padding: 0.7rem 0.9rem;
+        background-color: var(--light-color);
+        border: 1px solid var(--border-color);
+        border-left: none;
+        border-top-right-radius: var(--border-radius);
+        border-bottom-right-radius: var(--border-radius);
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+        color: var(--text-color);
+    }
+    .input-group-text:hover {
+        background-color: var(--border-color);
+    }
+    .input-group-text i {
+        color: var(--text-color);
+    }
+    .field-error {
+        color: var(--danger-color);
+        font-size: 0.85rem;
+        margin-top: 0.25rem;
+        display: none;
+    }
+    .field-error.show {
+        display: block;
+    }
+</style>
+
+<div class="card card-auth">
+    <h1>Admin Sign In</h1>
+    <div id="alert-box"></div>
+    <form id="admin-login-form" class="mt-2">
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" class="form-control" required>
+            <div id="email-error" class="field-error"></div>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <div class="input-group">
+                <input type="password" id="password" class="form-control" required>
+                <span class="input-group-text" onclick="togglePassword('password', 'eye1')">
+                    <i id="eye1" class="fa fa-eye"></i>
+                </span>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Admin Sign In</button>
+    </form>
+    <div class="auth-links">
+        <a href="{{ url_for('admin_register') }}">Don't have admin access? Register</a>
+        <a href="{{ url_for('login') }}">Back to Regular Login</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Show/hide password
+function togglePassword(inputId, iconId) {
+    const field = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+
+    if (field.type === "password") {
+        field.type = "text";
+        icon.className = "fa fa-eye-slash";
+    } else {
+        field.type = "password";
+        icon.className = "fa fa-eye";
+    }
+}
+
+// Email validation
+function validateEmail(email) {
+    if (!email) {
+        return { valid: false, error: "Email is required" };
+    }
+    
+    email = email.trim().toLowerCase();
+    
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(email)) {
+        return { valid: false, error: "Invalid email format" };
+    }
+    
+    if (email.includes(' ')) {
+        return { valid: false, error: "Email cannot contain spaces" };
+    }
+    
+    return { valid: true, error: "" };
+}
+
+// Email validation on input
+document.getElementById("email").addEventListener("input", function() {
+    const email = this.value.trim();
+    const errorDiv = document.getElementById("email-error");
+    const validation = validateEmail(email);
+    
+    if (email.length > 0 && !validation.valid) {
+        errorDiv.textContent = validation.error;
+        errorDiv.classList.add("show");
+    } else {
+        errorDiv.textContent = "";
+        errorDiv.classList.remove("show");
+    }
+});
+
+document.getElementById('admin-login-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+    const alertBox = document.getElementById('alert-box');
+    
+    // Check individual fields and show specific messages
+    const missingFields = [];
+    if (!email) {
+        missingFields.push('email');
+    }
+    if (!password) {
+        missingFields.push('password');
+    }
+    
+    // If multiple fields are missing, show general message
+    if (missingFields.length > 1) {
+        alertBox.textContent = 'Please fill all entries.';
+        alertBox.className = 'alert-danger';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    // If single field is missing, show specific message
+    if (missingFields.length === 1) {
+        if (missingFields[0] === 'email') {
+            alertBox.textContent = "You don't fill the email. Please enter email.";
+        } else if (missingFields[0] === 'password') {
+            alertBox.textContent = "You don't fill the password. Please enter password.";
+        }
+        alertBox.className = 'alert-danger';
+        alertBox.style.display = 'block';
+        return;
+    }
+
+    // Validate email
+    const emailValidation = validateEmail(email);
+    if (!emailValidation.valid) {
+        alertBox.textContent = emailValidation.error;
+        alertBox.className = 'alert-danger';
+        alertBox.style.display = 'block';
+        return;
+    }
+    
+    try {
+        const response = await fetch("{{ url_for('admin_login') }}", {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.toLowerCase(), password: password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            alertBox.textContent = 'Admin login successful! Redirecting to home page.';
+            alertBox.className = 'alert-success';
+            alertBox.style.display = 'block';
+            setTimeout(() => {
+                window.location.href = "{{ url_for('admin_dashboard') }}";
+            }, 1500);
+        } else {
+            let message = 'Email or password is wrong.';
+            
+            // Handle lockout
+            if (data.lockout && data.remaining_seconds) {
+                message = data.message || `Account locked. Please try again in ${data.remaining_seconds} seconds.`;
+                
+                // Start countdown timer
+                let remaining = data.remaining_seconds;
+                const countdownInterval = setInterval(() => {
+                    remaining--;
+                    if (remaining > 0) {
+                        alertBox.textContent = `Account locked. Please try again in ${remaining} seconds.`;
+                    } else {
+                        clearInterval(countdownInterval);
+                        alertBox.textContent = 'You can now try logging in again.';
+                    }
+                }, 1000);
+            } else if (data.message && !data.lockout) {
+                message = 'Email or password is wrong.';
+            }
+            
+            alertBox.textContent = message;
+            alertBox.className = 'alert-danger';
+            alertBox.style.display = 'block';
+        }
+    } catch (error) {
+        alertBox.textContent = 'An error occurred. Please try again.';
+        alertBox.className = 'alert-danger';
+        alertBox.style.display = 'block';
+    }
+});
+</script>
+{% endblock %}
